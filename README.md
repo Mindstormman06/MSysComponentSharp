@@ -3,7 +3,7 @@
 The parts that actors are made of, after the TotK 1.2.1 exe. .NET 10, no packages. It goes into [MSysEngineSharp](../MSysEngineSharp), which makes and runs the actors, and gets its files from
 [MSysROMSharp](../MSysROMSharp). Both have to be in the folders next to this one. The plan with all stages is in [PLAN.md](PLAN.md).
 
-**Stage 1 is built: the blackboard.** All others are still the stand-ins of MSysEngineSharp.
+**Stages 1 and 2 are built: the blackboard and the game parameters.** All others are still the stand-ins of MSysEngineSharp.
 
 ## Use
 
@@ -27,10 +27,18 @@ own.Add(BlackboardType.F32, "Physics_LinearSpeedY", 2f);
 preActor.Overwrite = own;                               // for one that is asked for by name. What a map gives is in preActor.Dynamic
 ```
 
-An AI of the actor sees the same values, at once:
+An AI of the actor sees the same values, at once, and the game parameters of the actor:
 
 ```csharp
-new AIControllerArg { Files = files, Random = random, Shared = new BlackboardAccessor(board, system.StandIns.Report).Find }
+new AIControllerArg { Files = files, Random = random, Shared = new BlackboardAccessor(board, parameters).Find }
+```
+
+A game parameter by the name and file that an AI has for it:
+
+```csharp
+var parameters = new GameParameterFinder(actor);        // null: no actor, only the defaults of the classes
+parameters.LoadFor(GameParameterFinder.AIFiles(actor)); // before the first question
+var life = parameters.Find("DistanceRun", "Work/Gdyml/game__bsa__ActionSeq_MoveToDefault.gdyml");
 ```
 
 ## The blackboard
@@ -49,6 +57,21 @@ It also does what looks like mistakes of the exe:
 - A map can change 32 values of an actor. Those after that take the first place, one after the other, so the very first value and all but the last of them are lost.
 - A color without a value is yellow.
 
+## Game parameters
+
+Values of an actor's files that its AIs ask for by class and name. `GameParameterFinder` looks in this order, and the first file that it finds is the one that counts, also if it lacks the name:
+
+1. **The components that keep theirs.** The movement and its control, the senses and the miasma. If they have no such value, it goes on.
+2. **The table of the actor** (`GameParameterTable`). An entry whose file is missing or of a wrong class does not count.
+3. **What the actor has loaded otherwise**: the files that its components are made from come first, then those of each step, each before its own parents.
+4. **The defaults of the class**, which are in the exe.
+
+A name can lead into a structure: `A/B`, `A.B`, `List[2]`, `Map{Key}`.
+
+- **Angles are in radians.** 48 values are in degrees in the files, and the game hands them out in radians. 7 texts come as a number, their MurmurHash3. Both are done in MSysROMSharp (`ParamObject.GetProperty`), and only there: `MergedWithDefaults` has what is in the files.
+- **A crash of the exe is an exception here**: the movement of an actor whose AI has none.
+- **A name with `/` that leads into a list or map** crashes the exe. Here nothing is found.
+
 ## Stand-ins
 
 The library reports these through `ModuleSystem.StandIns` when they are used.
@@ -56,7 +79,6 @@ The library reports these through `ModuleSystem.StandIns` when they are used.
 | Name | What the exe has there |
 |---|---|
 | "blackboard: values of the class ..." | Values with a class of their own (`bb::CustomTypeBase`, 20 classes), such as `AttackIdCustomType` or `HorseHarnessInfo`. They belong to the parts of the game that use them, which can add theirs to `BlackboardResources.CustomTypes`. Until then the entry is there and holds nothing |
-| "blackboard: game parameters of AIs" | `BlackboardAccessor::getGameParameter` (0x710093c19c), stage 2. The AI gets the value of its own file |
 
 Not there and not reported: the recorder for the developers (`BlackboardMgr`). The game switches it off.
 
@@ -67,6 +89,8 @@ Not there and not reported: the recorder for the developers (`BlackboardMgr`). T
 - **Pointers** are objects here, and null at the start.
 
 ## Checked
+
+### The blackboard
 
 Against the exe's own code in an emulator (`tools/BlackboardTables/blackboardreference.py`), without a difference:
 
@@ -84,8 +108,27 @@ Read in the exe, but not compared with a recording: that an actor is not made if
 
 51 mistakes were planted in the library, one at a time. The made-up tables alone show 50 of them; the last one changes nothing in what the library does.
 
+### Game parameters
+
+Against the exe's own code in the same emulator (`tools/GameParameters/parameterreference.py`), without a difference:
+
+| | |
+|---|---|
+| Actors of the game | All 1,476 different sets of parameters that its actors have, with all that their AIs ask for |
+| Made-up actors | 700: tables with other files in them, with parents, with missing files, with several files of one class; made-up senses |
+| Names | 2,400 documents asked by themselves: right names, spoiled names, and the made-up documents of MSysROMSharp with values that the game refuses |
+| Compared | 260,182 answers, 131,705 of them values; 163,724 were read the way an AI reads them |
+
+In 18 cases the exe crashes, and what this library answers there is not compared. In a movement without a brain it throws an exception instead.
+
+50 mistakes were planted, and 49 of them were noticed in the end. The last one leaves the parents out of the documents that an actor has loaded. No case shows it: a parent has the class of its child and comes after it, so it is never the
+one that is found. What is left of it are the limits of that list (512 documents, 0x6000 bytes), which are read in the exe but not compared. No actor of the game reaches them.
+
+### How to run them
+
 ```
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --blackboard <romfs>
+dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --parameters <romfs>
 ```
 
-The recordings hold data of the game, so this folder is not for the public. `tools/BlackboardTables/blackboardreference.py` says how to make them again.
+The recordings hold data of the game, so this folder is not for the public. `tools/BlackboardTables/blackboardreference.py` and `tools/GameParameters/parameterreference.py` say how to make them again.

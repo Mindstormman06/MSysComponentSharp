@@ -1,3 +1,4 @@
+using MSysComponentSharp.GameParameters;
 using MSysEngineSharp.Actors;
 using MSysROMSharp;
 using MSysEngineSharp.AI;
@@ -61,19 +62,43 @@ public class ActorBlackboard(ActorBase actor, ActorComponent? data, BlackboardRe
 }
 
 /// <summary>engine::actor::BlackboardAccessor: finds what the entries of an AI look at that have a file.</summary>
-public class BlackboardAccessor(Blackboard? blackboard, Action<string>? report = null)
+public class BlackboardAccessor(Blackboard? blackboard, GameParameterFinder parameters)
 {
-    /// <summary>For <see cref="AIControllerArg.Shared"/>. An entry with a <c>.gdyml</c> file is a game parameter. All others are the entry of the same name and kind in the blackboard of the actor.</summary>
-    /// <returns>The memory itself, so the AI sees each change at once. Null: there is none, and the AI reads 0 or an empty text.</returns>
-    public AICell? Find(AIBlackboardEntry entry) => IsGameParameter(entry) ? FindGameParameter(entry) : blackboard?.Find(TypeOf(entry.Type), entry.Name)?.Cell;
+    public GameParameterFinder Parameters { get; } = parameters;
 
-    /// <summary>getGameParameter (0x710093c19c): not built. The AI gets the value of its own file.</summary>
-    protected virtual AICell? FindGameParameter(AIBlackboardEntry entry)
+    /// <summary>
+    /// For <see cref="AIControllerArg.Shared"/>. An entry with a <c>.gdyml</c> file is a game parameter (<see cref="GameParameterFinder.Find"/>). All others are the entry of the same name and kind in
+    /// the blackboard of the actor.
+    /// </summary>
+    /// <returns>The memory itself, so the AI sees each change at once. Null: there is none, and the AI reads 0 or an empty text.</returns>
+    public AICell? Find(AIBlackboardEntry entry)
     {
-        report?.Invoke("blackboard: game parameters of AIs"); var c = new AICell(entry.Type); if (entry.Default != null) c.Value = entry.Default; return c;
+        if (!GameParameterFinder.IsGameParameter(entry)) return blackboard?.Find(TypeOf(entry.Type), entry.Name)?.Cell;
+        // a name that begins with '<' belongs to another object, and the accessor of an actor knows none (0x71026b7f50 and those after it)
+        if (entry.Type == AIType.Pointer || entry.Name.StartsWith('<')) return null;
+        return Parameters.Find(entry.Name, entry.FileName!) is { } p ? Cell(entry.Type, p) : null;
     }
 
-    public static bool IsGameParameter(AIBlackboardEntry entry) => entry.FileName is { } f && f[(f.LastIndexOf('.') + 1)..] == "gdyml";
+    /// <summary>The AI does not ask of what kind a parameter is and takes its memory as it is. An enum is a number.</summary>
+    /// <exception cref="NotSupportedException">The memory does not hold what the AI wants. Then the game reads what lies next to it. No file of the game does this.</exception>
+    private static AICell Cell(AIType type, ParamProperty p)
+    {
+        var c = new AICell(type); var v = p.Value; var kind = p.Type.Kind;
+        switch (type)
+        {
+            case AIType.String when kind == ParamValueKind.String: c.String = (string)v.Value!; return c;
+            case AIType.Vector3 when kind is ParamValueKind.Vector3f or ParamValueKind.Color: string[] keys = kind == ParamValueKind.Color ? ["R", "G", "B"] : ["X", "Y", "Z"]; for (int i = 0; i < 3; i++) c.SetFloat(i, (float)v[keys[i]]!.Value!); return c;
+            case AIType.Bool when kind == ParamValueKind.Bool: c.Bool = (bool)v.Value!; return c;
+            case AIType.Int or AIType.Float or AIType.Bool when Word() is { } w: c.Int = w; return c;
+            default: throw new NotSupportedException($"an AI wants a {type} from a value of the kind {kind}");
+        }
+
+        int? Word() => kind switch
+        {
+            ParamValueKind.S32 => (int)v.Value!, ParamValueKind.U32 => unchecked((int)(uint)v.Value!), ParamValueKind.F32 => BitConverter.SingleToInt32Bits((float)v.Value!), ParamValueKind.Enum => p.EnumValue, _ => null,
+        };
+    }
+
     public static BlackboardType TypeOf(AIType type) => type switch
     {
         AIType.String => BlackboardType.String, AIType.Int => BlackboardType.S32, AIType.Float => BlackboardType.F32, AIType.Bool => BlackboardType.Bool, AIType.Vector3 => BlackboardType.Vec3f, _ => BlackboardType.Pointer,

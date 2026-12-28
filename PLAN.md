@@ -1,6 +1,6 @@
 # MSysComponentSharp: plan
 
-`MSysComponentSharp` is a working name. Stage 1 is built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
+`MSysComponentSharp` is a working name. Stages 1 and 2 are built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
 
 ## What it is
 
@@ -25,14 +25,14 @@ The values of an actor by name. It comes first because the others read and write
 - Shared blackboards: what other actors write waits until the end of the frame.
 - What the entries of an AI look at. The AI files have 21,391 entries, and 11,335 of them take their value from outside. For 3,051 that is the blackboard.
 
-### 2. Game parameters
+### 2. Game parameters (done)
 
-The other 8,284 entries of the AI files: values of `.gdyml` files, of 255 classes. Without them most AIs run with the numbers of their own files, so this is the largest gap that is left.
+The other 8,284 entries of the AI files: values of `.gdyml` files, of 255 classes. Without them most AIs run with the numbers of their own files, so this was the largest gap that was left.
 
 - The `GameParameterTable` component: which parameters an actor has, and finding one by the hash of its class.
-- The order in which `getGameParameter` (0x710093c19c) looks: what the actor wears or holds (0x7100b73ea0), its own table, what the AI component has loaded, and the defaults of the class.
-- Names with a `/` lead into a structure (`TypedParam::getProp`).
-- What is worn or held needs components of later stages. Until then that step finds nothing, and is a named stand-in.
+- The order in which `getGameParameter` (0x710093c19c) looks: some components of the actor that keep their own (0x7100b73ea0: movement, senses, miasma), its table, all else that the actor has loaded, and the defaults of the class.
+- Names that lead into a structure (`TypedParam::getProp`), and the values that it converts: degrees to radians, and texts to their hash.
+- The components of the first step are not built yet, but their files are read, and that is all this needs. So there is no stand-in.
 
 ### 3. AI and Logic
 

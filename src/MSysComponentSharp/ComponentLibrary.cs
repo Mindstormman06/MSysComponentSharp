@@ -1,4 +1,5 @@
 using MSysComponentSharp.Blackboards;
+using MSysComponentSharp.GameParameters;
 using MSysEngineSharp.Actors;
 
 namespace MSysComponentSharp;
@@ -13,5 +14,6 @@ public sealed class ComponentLibrary
     {
         Blackboards = new(actors.System.Resources);
         actors.RegisterComponent("Blackboard", (a, d) => new ActorBlackboard(a, d, Blackboards));
+        actors.RegisterComponent("GameParameterTable", (a, d) => new GameParameterTable(a, d));
     }
 }

@@ -18,7 +18,7 @@ using MSysROMSharp.Param;
 static class BlackboardCheck
 {
     /// <summary>The romfs, and in front of it the made-up tables.</summary>
-    private sealed class Layer(IFileDevice below) : IFileDevice
+    internal sealed class Layer(IFileDevice below) : IFileDevice
     {
         public readonly Dictionary<string, byte[]> Files = [];
         public string Name => "made up";
@@ -40,7 +40,7 @@ static class BlackboardCheck
             var c = JsonDocument.Parse(line).RootElement; cases++; if (c.TryGetProperty("files", out var files)) foreach (var f in files.EnumerateObject()) layer.Files[f.Name] = f.Value.GetBytesFromBase64();
             var b = Make(sys, c.TryGetProperty("actor", out var actor) ? loader.Load(actor.GetString()!).Pack : null, made, cache, c); var expected = c.GetProperty("out"); string where = c.GetProperty("info").GetString()!.Split('/')[^1];
             var now = Dump(b); var first = expected[0].EnumerateArray().Select(x => x.GetString()!).ToArray(); values += now.Count; Compare("start", [$"{(b.IsShared ? 0x14 : 0)} {(b.IsShared ? 1 : 0)}", .. now], first); int n = 1;
-            var accessor = new BlackboardAccessor(b);
+            var accessor = new BlackboardAccessor(b, new(null));
             foreach (var o in c.GetProperty("ops").EnumerateArray())
             {
                 var want = expected[n++].EnumerateArray().Select(x => x.GetString()!).ToArray(); steps++; string got;
