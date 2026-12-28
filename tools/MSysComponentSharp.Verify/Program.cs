@@ -5,9 +5,14 @@
 //        MSysComponentSharp.Verify --parameters <romfs> [Parameters-1.2.1.txt.gz]     every lookup of tools/GameParameters/parameterreference.py; exit code 1 if one differs
 //        MSysComponentSharp.Verify --parametersets <romfs> <file>                   writes which parameters the actors of the game have and what their AIs ask for, for tools/GameParameters/parameterreference.py
 
+//        MSysComponentSharp.Verify --nodes [Nodes-1.2.1.txt.gz] [case out]           the nodes of AIs in made-up files (tools/Nodes/nodereference.py) and in files of the game (gamenodes.py); exit code 1 if one differs
+//        MSysComponentSharp.Verify --nodekinds <file>                               writes the names of the nodes that the library has, for tools/Nodes/nodereference.py
+
+if (args.Length > 0 && args[0] == "--nodes") return NodeCheck.Run(args);
+if (args.Length > 1 && args[0] == "--nodekinds") { File.WriteAllLines(args[1], MSysComponentSharp.AI.BasicNodes.Names.Order(StringComparer.Ordinal)); return 0; }
 if (args.Length > 1 && args[0] == "--blackboard") return BlackboardCheck.Run(args);
 if (args.Length > 1 && args[0] == "--romactors") return RomActorCheck.Run(args);
 if (args.Length > 2 && args[0] == "--sets") return BlackboardCheck.WriteSets(args);
 if (args.Length > 1 && args[0] == "--parameters") return ParameterCheck.Run(args);
 if (args.Length > 2 && args[0] == "--parametersets") return ParameterCheck.WriteSets(args);
-Console.WriteLine("usage: --blackboard <romfs> [reference file] | --romactors <romfs> | --sets <romfs> <file> | --parameters <romfs> [reference file] | --parametersets <romfs> <file>"); return 2;
+Console.WriteLine("usage: --blackboard <romfs> [reference file] | --romactors <romfs> | --sets <romfs> <file> | --parameters <romfs> [reference file] | --parametersets <romfs> <file> | --nodes [reference file] | --nodekinds <file>"); return 2;

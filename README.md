@@ -3,7 +3,7 @@
 The parts that actors are made of, after the TotK 1.2.1 exe. .NET 10, no packages. It goes into [MSysEngineSharp](../MSysEngineSharp), which makes and runs the actors, and gets its files from
 [MSysROMSharp](../MSysROMSharp). Both have to be in the folders next to this one. The plan with all stages is in [PLAN.md](PLAN.md).
 
-**Stages 1 and 2 are built: the blackboard and the game parameters.** All others are still the stand-ins of MSysEngineSharp.
+**Built: the blackboard, the game parameters and the AI of actors** (stages 1, 2 and the first half of 3). All others are still the stand-ins of MSysEngineSharp.
 
 ## Use
 
@@ -72,6 +72,20 @@ A name can lead into a structure: `A/B`, `A.B`, `List[2]`, `Map{Key}`.
 - **A crash of the exe is an exception here**: the movement of an actor whose AI has none.
 - **A name with `/` that leads into a list or map** crashes the exe. Here nothing is found.
 
+## AI
+
+`ActorAI` is the component "AI", which 1,677 actors have: up to four AI files, each in its own part of the frame. MSysEngineSharp runs them, and this library gives them their nodes, the blackboard and the game parameters. The brain of characters (`BSA`) is
+another component and not built yet, so characters do only what they do beside it.
+
+- **289 kinds of nodes** (`BasicNodes`). They are the ones that need nothing but numbers, places, blackboards and random numbers. The files of the game have 5,740 kinds, but these 289 make up 31 of 100 nodes in them.
+- **All other nodes** are stand-ins. They do nothing, and each kind is reported. A library that builds more of them puts its own `IAINodeFactory` into `ComponentLibrary.AI.Factories`.
+- **It counts like the exe**: 32-bit numbers in the same order, very small ones become 0, and what is not a number takes the same branches.
+- `IAIResetListener` and `IAIMessageListener` are for nodes that want to know when the actor starts over, or that take messages. What brings messages from one actor to another (`TransceiverModule`) is not built.
+
+Three actors of the game delete themselves right away now, because their AI says so: `SmokeBomb_Smoke` and two eye bolts that nothing is tied to.
+
+It also does what looks like mistakes of the exe. Example: the input of a node with several sources and expressions gives each source its own copy of the expression.
+
 ## Stand-ins
 
 The library reports these through `ModuleSystem.StandIns` when they are used.
@@ -80,6 +94,11 @@ The library reports these through `ModuleSystem.StandIns` when they are used.
 |---|---|
 | "blackboard: values of the class ..." | Values with a class of their own (`bb::CustomTypeBase`, 20 classes), such as `AttackIdCustomType` or `HorseHarnessInfo`. They belong to the parts of the game that use them, which can add theirs to `BlackboardResources.CustomTypes`. Until then the entry is there and holds nothing |
 
+| "AI: the node ...", "AI: the attachment ..." | A kind of node that is not built |
+| "AI: the module ..., which is compiled into the exe" | 369 modules of the game are classes in the exe, and it does not look at their files |
+| "AI: the blackboard of the animations" | Nodes can also write there. It belongs to the animations |
+| "AI: the frames that the level of detail leaves out" and "AI: the range of the weapon" | One setting of the counters and one of the distances |
+
 Not there and not reported: the recorder for the developers (`BlackboardMgr`). The game switches it off.
 
 ## Limits
@@ -87,6 +106,7 @@ Not there and not reported: the recorder for the developers (`BlackboardMgr`). T
 - **What the exe does not set.** A Vec3f or Vec3i of a map that has too few numbers takes what is on the stack. A "Reference" text that is an instance parameter reads what is in the memory (`BlackboardEntry.IsUnset`). Here the numbers are 0, and the text reads what was written. No table of the game has such a text.
 - **An actor with tables but without a blackboard of its own** gets one from the game, whose info file is not in the romfs. It is not shared.
 - **Pointers** are objects here, and null at the start.
+- **ExecuteBlackboardSetString** lets the entry point to the text of its node. Here the entry gets the text itself. It would only make a difference if the node changed it later.
 
 ## Checked
 
@@ -124,11 +144,29 @@ In 18 cases the exe crashes, and what this library answers there is not compared
 50 mistakes were planted, and 48 of them were noticed in the end. One was in code that could never run, which is gone now. The last one leaves the parents out of the documents that an actor has loaded. No case shows it: a parent has the class of its child and comes after it, so it is never the
 one that is found. What is left of it are the limits of that list (512 documents, 0x6000 bytes), which are read in the exe but not compared. No actor of the game reaches them.
 
+### AI
+
+Against the exe's own nodes in the same emulator (`tools/Nodes`), without a difference:
+
+| | |
+|---|---|
+| Single nodes | 282 kinds, each in small made-up files. In the end 209,000 cases with 20 million lines, some of them with values that are not numbers |
+| Files of the game | All 3,840 whole AI files that have one of these kinds and that the emulator can run, with the exe's own nodes next to each other. The other nodes were stand-ins on both sides, which answer by chance |
+
+The folder has a smaller recording of both. Seven kinds are only read, not compared, because they need more of the running game than the emulator has: `QueryAvoidDuplicationRandomChoice` (the clock), `QueryGenericGetCurrentSpStepRate`, `QueryGenericIsSleepOrReady`, and those
+that delete or reset the actor or change its pause. The component around the nodes is only read too.
+
+Two rounds of mistakes were planted. In the first, the small recordings in the folder noticed 43 of 60. One of the other 17 showed a gap: no case had a target right where the actor stands. That is tested now. The rest of what was not noticed, in both rounds, changes nothing (`<` instead of
+`<=` where both sides give the same number), sits in the seven kinds that are not compared, or is so rare that only the large recordings notice it: two distances that apply while the target moves back into range.
+
+`--romactors` runs every actor of the game with its AI.
+
 ### How to run them
 
 ```
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --blackboard <romfs>
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --parameters <romfs>
+dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --nodes
 ```
 
-The recordings hold data of the game, so this folder is not for the public. `tools/BlackboardTables/blackboardreference.py` and `tools/GameParameters/parameterreference.py` say how to make them again.
+The recordings hold data of the game, so this folder is not for the public. `blackboardreference.py`, `parameterreference.py`, `nodereference.py` and `gamenodes.py` in `tools` say how to make them again.

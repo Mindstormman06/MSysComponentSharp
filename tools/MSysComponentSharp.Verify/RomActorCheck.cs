@@ -17,7 +17,7 @@ static class RomActorCheck
     public static int Run(string[] args)
     {
         var s = new ModuleSystem(new ZeldaGameSystem(), ResourceSystem.OpenRomfs(args[1]), SystemRegion.America, SystemLanguage.English); s.Prepare(); var actors = ((ActorModule)s.Modules[ActorModule.Slot].Module!).Actors; _ = new ComponentLibrary(actors); int boards = 0, entries = 0;
-        var loader = new ActorLoader(s.Resources); var stops = new List<string>(); var not = new HashSet<string>(); int missing = 0, refused = 0, bad = 0, no = 0, components = 0; var rates = new SortedDictionary<int, int>(); var results = new SortedDictionary<string, int>(); var all = actors.Infos!.Names.ToArray(); var clock = Stopwatch.StartNew(); void Wrong(string t) { if (bad++ < 20) Console.WriteLine($"WRONG: {t}"); }
+        var loader = new ActorLoader(s.Resources); var stops = new List<string>(); var not = new HashSet<string>(); var went = new HashSet<string>(); int missing = 0, refused = 0, bad = 0, no = 0, components = 0; var rates = new SortedDictionary<int, int>(); var results = new SortedDictionary<string, int>(); var all = actors.Infos!.Names.ToArray(); var clock = Stopwatch.StartNew(); void Wrong(string t) { if (bad++ < 20) Console.WriteLine($"WRONG: {t}"); }
         foreach (var part in all.Chunk(64))
         {
             var made = new List<ActorBase>(); var names = new Dictionary<ActorBase, string>(ReferenceEqualityComparer.Instance); int before = actors.Count, gone = refused + missing + stops.Count;
@@ -37,6 +37,8 @@ static class RomActorCheck
                 foreach (var a in made)
                 {
                     string name = names[a]; if (not.Contains(name)) { if (a.State != ProcessState.Deleted) Wrong($"{name}: {a.State}, and it should not be there"); continue; }
+                    // some have an AI that deletes them soon
+                    if (a.State == ProcessState.Deleted && loader.Load(name)!.Components.Any(c => c.Name == "AI" && c.Files.Any(f => f.AI?.Nodes.Any(n => n.Name.StartsWith("OneShotGenericDelete")) == true))) { went.Add(name); continue; }
                     if (a.State != ProcessState.Calc) Wrong($"{name}: {a.State} after 6 frames"); components += a.Components.Count(); var own = a.Components.OfType<ActorBlackboard>().FirstOrDefault(); if (own?.Values is { } v) { boards++; for (var t = BlackboardType.String; t <= BlackboardType.Custom; t++) entries += v[t].Count; } if (a.Data!.BlackboardTables.Count > 0 != (own?.Values != null)) Wrong($"{name}: blackboard"); if (a is GameActor g) rates[g.TimeRateTarget] = rates.GetValueOrDefault(g.TimeRateTarget) + 1; if (!a.RequestDelete(0)) Wrong($"{a.Name}: does not go");
                 }
                 for (int i = 0; i < 6; i++) s.RunFrame();
@@ -45,6 +47,7 @@ static class RomActorCheck
             if (made.Count(a => !not.Contains(names[a])) + refused + missing + stops.Count - gone != part.Length) Wrong($"{part[0]}...: {made.Count} of {part.Length} made"); if (actors.Count != before) Wrong($"{part[0]}...: {actors.Count - before} actors are left");
         }
         Console.WriteLine($"{no} actors with {components} components, {boards} blackboards with {entries} values, {bad} wrong, {clock.Elapsed.TotalSeconds:0} s; {string.Join(", ", results.Select(r => $"{r.Key} {r.Value}"))}; time rates {string.Join(", ", rates.Select(r => $"{(TimeRateTarget)r.Key} {r.Value}"))}"); 
+        Console.WriteLine($"deleted by their own AI: {string.Join(", ", went.Order(StringComparer.Ordinal))}");
         Console.WriteLine($"not to be made: {refused} by their info, {missing} without files, {stops.Count} that the exe refuses: {string.Join(" | ", stops)}");
         Console.WriteLine($"stand-ins used: {s.StandIns.Used.Count(u => !u.Key.StartsWith("actors: component"))}, and {s.StandIns.Used.Count(u => u.Key.StartsWith("actors: component"))} kinds of components");
         foreach (var (n, c) in s.StandIns.Used) if (n.StartsWith("blackboard") || n.StartsWith("GameActor") || n.StartsWith("actors:") && !n.StartsWith("actors: component")) Console.WriteLine($"  {n} ({c})");

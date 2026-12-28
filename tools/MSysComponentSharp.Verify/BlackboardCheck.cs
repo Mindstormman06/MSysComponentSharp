@@ -27,7 +27,7 @@ static class BlackboardCheck
         public Stream? Open(string path) => Files.TryGetValue(path, out var f) ? new MemoryStream(f, false) : below.Open(path);
         public IEnumerable<string> Enumerate(string directory, string searchPattern = "*", bool recursive = false) => below.Enumerate(directory, searchPattern, recursive);
     }
-    private sealed class Counted : IBlackboardCustomValue { public int Resets, Mark; public void Reset() => Resets++; public void CopyFrom(IBlackboardCustomValue other) => Mark = ((Counted)other).Mark; }
+    internal sealed class Counted : IBlackboardCustomValue { public int Resets, Mark; public void Reset() => Resets++; public void CopyFrom(IBlackboardCustomValue other) => Mark = ((Counted)other).Mark; }
 
     public static int Run(string[] args)
     {
@@ -102,7 +102,7 @@ static class BlackboardCheck
     private static Matrix33 M33(JsonElement e) { Matrix33 m = default; for (int i = 0; i < 9; i++) m[i] = F(e[i]); return m; }
     private static Matrix34 M34(JsonElement e) => System.Runtime.InteropServices.MemoryMarshal.Read<Matrix34>(System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(Enumerable.Range(0, 12).Select(i => F(e[i])).ToArray()));
 
-    private static List<string> Dump(Blackboard b)
+    internal static List<string> Dump(Blackboard b)
     {
         var all = new List<string>();
         for (var t = BlackboardType.String; t <= BlackboardType.Custom; t++)
@@ -110,7 +110,7 @@ static class BlackboardCheck
         return all;
     }
     private static string Hex(string s) => Convert.ToHexStringLower(Encoding.UTF8.GetBytes(s));
-    private static string Write(object? v) => v switch
+    internal static string Write(object? v) => v switch
     {
         null => "0", string s => Hex(s), bool x => x ? "1" : "0", float f => Bits(f), Vector3 a => Bits(a.X, a.Y, a.Z), Vector4 a => Bits(a.X, a.Y, a.Z, a.W), Quaternion q => Bits(q.X, q.Y, q.Z, q.W),
         double d => $"{(uint)BitConverter.DoubleToUInt64Bits(d):x},{(uint)(BitConverter.DoubleToUInt64Bits(d) >> 32):x}", Vector3i a => $"{a.X},{a.Y},{a.Z}", Matrix33 m => Bits(((ReadOnlySpan<float>)m).ToArray()),

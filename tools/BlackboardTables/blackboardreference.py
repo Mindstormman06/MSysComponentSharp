@@ -79,7 +79,7 @@ class Boards(ppref.Reader):
             for i in range(n):
                 room = 0
                 if k == 1: f = s.q(s.q(t + 0x58) + 8 * i); room = s.i(f + 8) if f else -1 if s.i(s.q(t + 0x48) + 4 * i) else 0
-                out.append('%d.%d %s %d %d %d %s' % (k, i, s.u_bytes(s.q(names + 8 * i)).hex(), s.b(flags + i), s.b(count + i), room, s.value(k, vals + size * i) if room <= 0 or s.q(vals + 8 * i) == s.q(f) else 'unset'))
+                out.append('%d.%d %s %d %d %d %s' % (k, i, s.u_bytes(s.q(names + 8 * i)).hex(), s.b(flags + i), s.b(count + i), room, s.value(k, vals + size * i) if room <= 0 or s.q(vals + 8 * i) == s.q(f) or getattr(s, 'direct', False) and s.q(vals + 8 * i) else 'unset'))
         return out
     def where(s, bb, k, a):
         """Which entry a pointer to a value belongs to."""

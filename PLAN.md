@@ -1,6 +1,6 @@
 # MSysComponentSharp: plan
 
-`MSysComponentSharp` is a working name. Stages 1 and 2 are built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
+`MSysComponentSharp` is a working name. Stages 1, 2 and the first half of 3 are built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
 
 ## What it is
 
@@ -34,7 +34,7 @@ The other 8,284 entries of the AI files: values of `.gdyml` files, of 255 classe
 - Names that lead into a structure (`TypedParam::getProp`), and the values that it converts: degrees to radians, and texts to their hash.
 - The components of the first step are not built yet, but their files are read, and that is all this needs. So there is no stand-in.
 
-### 3. AI and Logic
+### 3. AI and Logic (the AI component is done, the logic of maps is not)
 
 - The AI component: makes the runner of MSysEngineSharp with the accessor of stages 1 and 2, and runs it in its places in the frame.
 - `ActorLogic`: its own node creator (0x71008c1918, 0x71027f05b4), with outputs that are held back until the component hands them out.
@@ -58,6 +58,13 @@ How the event manager ranks the requests of actors for an event, and what become
 ### 7. Signboards
 
 `CraftSignboardMgrComponent`: which signboards and their people are there. Nothing else in this plan waits for it, so it comes last.
+
+### Later: the brain, and messages
+
+Both came up while stage 3 was built, and are stages of their own.
+
+- **The brain of characters** (`game::component::BSA`): 1,218 actors with 3,961 AI files. It chooses between actions, and the AI component only does what goes on beside it.
+- **Messages between actors** (`engine::transceiver::TransceiverModule`, 0x71011d2858): a queue that is emptied once per frame (0x71012c1304). `GameActor` answers some messages itself (0x710127cbd8) and gives the others to its components, one after the other, until one takes it.
 
 ## Not here
 

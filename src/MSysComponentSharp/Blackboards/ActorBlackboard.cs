@@ -32,6 +32,8 @@ public class ActorBlackboard(ActorBase actor, ActorComponent? data, BlackboardRe
 {
     /// <summary>+0x10. Null: the actor has no tables.</summary>
     public Blackboard? Values { get; private set; }
+    /// <summary>+0x30 of the PreActor: the one that the actors of an AI group share. Whoever makes the group sets it.</summary>
+    public Blackboard? Group { get; set; }
 
     /// <summary>initialize (0x710246ec10) asks for the files, postInitialize (0x71008874f0) makes the blackboard of them. If a table is missing, there will be no actor.</summary>
     protected override bool Initialize(int? step)
