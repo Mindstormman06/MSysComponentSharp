@@ -121,7 +121,7 @@ Against the exe's own code in the same emulator (`tools/GameParameters/parameter
 
 In 18 cases the exe crashes, and what this library answers there is not compared. In a movement without a brain it throws an exception instead.
 
-50 mistakes were planted, and 49 of them were noticed in the end. The last one leaves the parents out of the documents that an actor has loaded. No case shows it: a parent has the class of its child and comes after it, so it is never the
+50 mistakes were planted, and 48 of them were noticed in the end. One was in code that could never run, which is gone now. The last one leaves the parents out of the documents that an actor has loaded. No case shows it: a parent has the class of its child and comes after it, so it is never the
 one that is found. What is left of it are the limits of that list (512 documents, 0x6000 bytes), which are read in the exe but not compared. No actor of the game reaches them.
 
 ### How to run them
