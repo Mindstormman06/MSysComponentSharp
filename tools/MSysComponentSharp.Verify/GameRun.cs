@@ -18,7 +18,7 @@ static class GameRun
 {
     public static int Run(string[] args)
     {
-        const string leaves = "Dm_OP_0002"; var inputs = new SequenceInputs { HasSave = true, PressedButton = s => s switch { "Title_00" => "Pa_Button_00", "SystemLoadList_00" => "Pa_DataFileButton_01", "SystemSaveLoad_00" => "Pa_CheckButton_00", _ => null }, EventLength = _ => 30 };
+        const string leaves = "Dm_OP_0004"; var inputs = new SequenceInputs { HasSave = true, PressedButton = s => s switch { "Title_00" => "Pa_Button_00", "SystemLoadList_00" => "Pa_DataFileButton_01", "SystemSaveLoad_00" => "Pa_CheckButton_00", _ => null }, EventLength = _ => 30 };
         var sequence = new MainSequence(inputs); var game = new ZeldaGameSystem { MainSequence = sequence }; ComponentLibrary.Register(game.ModuleMgr); var system = new ModuleSystem(game, ResourceSystem.OpenRomfs(args[1]), SystemRegion.America, SystemLanguage.English); system.Prepare();
         var actors = ((ActorModule)system.Modules[ActorModule.Slot].Module!).Actors!; var library = new ComponentLibrary(actors); var data = ((GameDataModule)system.Modules[GameDataModule.Slot].Module!).Manager!;
         if (system.Modules[LODModuleBase.Slot].Module is LodModule lod) lod.Calculation.Modes = 0;

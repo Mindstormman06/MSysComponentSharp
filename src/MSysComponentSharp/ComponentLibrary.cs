@@ -17,7 +17,7 @@ public sealed class ComponentLibrary
     /// <summary>The defaults of the inputs that actors have in the logic of maps.</summary>
     public LogicInputs LogicInputs { get; }
 
-    /// <summary>What is hidden by its area or by the place that the player is in. What it asks of the player and of events is set in it.</summary>
+    /// <summary>What is hidden by its area or by the place that the player is in. What it asks of the player is set in it.</summary>
     public ActorCulling Culling { get; }
 
     /// <summary>Puts the modules of this library in place. Call this before the modules are made.</summary>

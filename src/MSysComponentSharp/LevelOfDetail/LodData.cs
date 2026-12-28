@@ -317,14 +317,14 @@ public interface ILodXLink
     bool IsBusy { get; }
 }
 
-/// <summary>To be on the component for events (slot 17).</summary>
+/// <summary>What an actor's events mean for it (the component in slot 17).</summary>
 public interface ILodEventMember
 {
     /// <summary>One of the four links at +0x18 is there.</summary>
     bool IsInEvent { get; }
     /// <summary>Bit 0 or 1 of one of them: the event needs all of the actor.</summary>
     bool NeedsAll { get; }
-    /// <summary>Bits 0 and 1 of +0x84, both.</summary>
+    /// <summary>Bits 0 and 1 of +0x84, both. Only for performers (0x7100786cd8).</summary>
     bool CannotSkip { get; }
 }
 

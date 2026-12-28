@@ -11,7 +11,7 @@ namespace MSysComponentSharp.LevelOfDetail;
 
 /// <summary>
 /// engine::component::LODComponent of an actor: how much of it is calculated. <see cref="LodModule"/> decides that once per frame for all of them.
-/// What it asks of physics, models, effects and events comes from the interfaces in LodData.cs, if the components of the actor have them. A component without them counts as one that has nothing to say, and is noted as a stand-in.
+/// What it asks of physics, models and effects comes from the interfaces in LodData.cs, if the components of the actor have them. A component without them counts as one that has nothing to say, and is noted as a stand-in.
 /// </summary>
 public class ActorLod(ActorBase actor, ActorComponent? data) : LODComponent(actor, data)
 {
@@ -85,7 +85,12 @@ public class ActorLod(ActorBase actor, ActorComponent? data) : LODComponent(acto
         private static LodLink? To(ActorBase? a) => a == null || a.IsDeleting ? null : new(Of(a), a.State is ProcessState.Calc or ProcessState.Pause);
         public override LodLink? Own => To(lod.CarriedBy); public override LodLink? Bound => To(lod.Ask<ILodBind>(ComponentSlots.ModelBind)?.BoundTo);
         public override ILodPhysics? Physics => lod.Ask<ILodPhysics>(ComponentSlots.Physics) ?? (A.GetComponent(ComponentSlots.Physics) != null ? NoBodies.Instance : null);
-        public override ILodModel? Model => lod.Ask<ILodModel>(ComponentSlots.Model); public override ILodEventMember? Event => lod.Ask<ILodEventMember>(ComponentSlots.EventMember);
+        public override ILodModel? Model => lod.Ask<ILodModel>(ComponentSlots.Model); public override ILodEventMember? Event => A.GetComponent(ComponentSlots.EventMember) is EventMemberComponent m ? new InEvents(m) : null;
+        private readonly record struct InEvents(EventMemberComponent M) : ILodEventMember
+        {
+            public bool IsInEvent => M.IsInEvent; public bool NeedsAll => M.Member?.Events.Any(p => p.Event != null && (p.Roles & (EventRoles.First | EventRoles.Second)) != 0) == true;
+            public bool CannotSkip => M is EventPerformerComponent { IsPerforming: true, EndsActions: true };
+        }
         private ILodXLink? Effects => lod.Ask<ILodXLink>(ComponentSlots.XLink);
         public override ILodXLink? XLink => Effects == null ? null : this; bool ILodXLink.IsIgnored => lod.EffectsNeedCalc || Effects!.IsIgnored; bool ILodXLink.IsBusy => Effects!.IsBusy;
         public override int? SimpleMode => lod.Ask<ILodSimpleMode>(77)?.Mode;

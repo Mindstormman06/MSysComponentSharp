@@ -55,9 +55,11 @@ It needs both stages before it. After it, actors decide things by themselves for
 - Neither asks the physics. Only which cave an actor is in comes from there, and is a stand-in.
 - The connection to the actors, the maps, the scene and the level of detail.
 
-### 6. Requests of events
+### 6. Requests of events (done)
 
-How the event manager ranks the requests of actors for an event, and what becomes of those that lose. It needs the actor's side of events, which reads the blackboard.
+How the event manager ranks the requests of actors for an event, and what becomes of those that lose. It turned out that the manager runs the main sequence and the maps as well, and that none of it needs the blackboard. So it is in MSysEngineSharp (`EventMgr`, `EventMemberMgr`). This library asks it: areas that cull, level of detail, and the logic of maps.
+
+What happens in an event is not part of this stage. Neither are the AI nodes with which an actor asks for one.
 
 ### 7. Signboards
 

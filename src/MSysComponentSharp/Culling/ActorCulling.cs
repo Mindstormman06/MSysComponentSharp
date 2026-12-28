@@ -2,6 +2,7 @@ using System.Numerics;
 using MSysEngineSharp.Actors;
 using MSysEngineSharp.Game;
 using MSysEngineSharp.Game.Actors;
+using MSysEngineSharp.Game.Events;
 using MSysEngineSharp.GameData;
 using MSysEngineSharp.Modules;
 using MSysComponentSharp.LevelOfDetail;
@@ -13,17 +14,11 @@ namespace MSysComponentSharp.Culling;
 /// <param name="Cave">The cave next to the player, how far the change from outside to inside is, and how far away it is. Null: the player is not near one.</param>
 public readonly record struct PlayerPlace(Vector3 At, (CaveId Id, float Rate, float Distance)? Cave);
 
-/// <summary>What hiding asks of parts of the game that this library does not have: the player, events and the miasma.</summary>
+/// <summary>What hiding asks of parts of the game that this library does not have: the player and the miasma.</summary>
 public interface ICullingWorld
 {
     /// <summary>Null: there is no player.</summary>
     PlayerPlace? Player { get; }
-    /// <summary>+0x58 of the EventMgr: an event has the scene.</summary>
-    bool HasEvent => false;
-    /// <summary>And the one that is current there (+0xeb8, by the number at +0xf18) runs (+0x220, 0x40).</summary>
-    bool IsEventRunning => false;
-    /// <summary>The event that runs, or "".</summary>
-    string EventName => "";
     IMiasmaSwarms? Swarms => null;
 }
 
@@ -36,10 +31,12 @@ public sealed class ActorCulling(ActorMgr actors) : IPlacementCulling, IActorAre
     /// <summary>Null: the scene has none.</summary>
     public AreaCulling? Areas { get; internal set; }
     public SystemCulling? Places { get; internal set; }
-    /// <summary>Null: the player is where the search for actors begins, near no cave, and there are no events.</summary>
+    /// <summary>Null: the player is where the search for actors begins, near no cave.</summary>
     public ICullingWorld? World { get; set; }
 
     private ModuleSystem System => actors.System;
+    /// <summary>+0x58 of the EventMgr: the main event. Null: none.</summary>
+    private PlayingEvent? Event => (System.Game as ZeldaGameSystem)?.Events.Main;
     private void StandIn(string what) => System.StandIns.Report("culling: " + what);
     internal IStoryValues Story => new Values((System.Modules[GameDataModule.Slot].Module as GameDataModule)?.Manager);
     private sealed class Values(GameDataMgr? data) : IStoryValues
@@ -60,7 +57,7 @@ public sealed class ActorCulling(ActorMgr actors) : IPlacementCulling, IActorAre
     internal void UpdatePlaces()
     {
         if (Places is not { } p) return; if (World?.Swarms == null) StandIn("the swarms of the miasma");
-        if (p.Update(Story, Areas, World?.Swarms, World?.EventName ?? "") is not null) StandIn("what the actor 0x4136df701b7a005d of the map is told (0x710198baa8)");
+        if (p.Update(Story, Areas, World?.Swarms, Event?.Name ?? "") is not null) StandIn("what the actor 0x4136df701b7a005d of the map is told (0x710198baa8)");
         // others take what they need from Orders
         if (System.Modules[LODModuleBase.Slot].Module is LodModule { Calculation: { } lod }) (lod.ClothCount, lod.ClothTurns, lod.NearScale) = p.Orders.Detail;
     }
@@ -74,7 +71,7 @@ public sealed class ActorCulling(ActorMgr actors) : IPlacementCulling, IActorAre
     bool IPlacementCulling.IsCulled(Vector3 at, ulong hash) => Places?.IsCulled(at, hash) == true;
     int? IPlacementCulling.GetPreCalculated(PreActor actor) => null;
     bool IPlacementCulling.HidesActor(PreActor actor) => false;
-    bool IPlacementCulling.IsAreaCulled(Vector3 at) => World?.HasEvent != true && Areas?.GetStatus(at) == 2;
+    bool IPlacementCulling.IsAreaCulled(Vector3 at) => Event == null && Areas?.GetStatus(at) == 2;
     bool? IPlacementCulling.HidesSkies => Places is { } p ? (p.Bits & PlaceCullingBits.HidesSkies) != 0 || (p.State & SystemCullingState.DeepInCave) != 0 : null;
     void IPlacementCulling.SetOff(bool off) { if (Places is { } p) p.State = off ? p.State | SystemCullingState.Off : p.State & ~SystemCullingState.Off; }
     void IPlacementCulling.ResetOrders() { Areas?.Reset(); Places?.Reset(World?.Swarms); }
@@ -85,7 +82,7 @@ public sealed class ActorCulling(ActorMgr actors) : IPlacementCulling, IActorAre
     public bool HidesSwarm(ulong hash) => Places is { } p && ((p.State & SystemCullingState.SwarmsHidden) != 0 || (p.State & SystemCullingState.Swarm5) != 0 && IsAlwaysHidden(hash));
 
     // ---- for one actor ----
-    public void Calc(GameActor a, AreaCullingMoment moment) => Areas?.Calc(new Actor(this, a, a.Get<ActorLod>(ComponentSlots.LOD)?.State), moment, actors.CalcFrame, World?.IsEventRunning == true);
+    public void Calc(GameActor a, AreaCullingMoment moment) => Areas?.Calc(new Actor(this, a, a.Get<ActorLod>(ComponentSlots.LOD)?.State), moment, actors.CalcFrame, Event?.Player?.State == EventState.Running);
 
     private sealed class Actor(ActorCulling c, GameActor a, LodState? lod) : ICulledActor
     {

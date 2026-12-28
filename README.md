@@ -105,7 +105,7 @@ It also does what looks like mistakes of the exe. Example: the input of a node w
 What it needs from others:
 
 - **Cameras** come from outside: put a `LodView` with place and `LodFrustum` into `LodModule.Calculation.Views`. Without one, nothing is ever left out, as in the exe.
-- **Physics, models, effects and events** answer through the interfaces in `LodData.cs`, for which their components have to be made. Until then such a component counts as one that is there and has nothing to say, and that is reported.
+- **Physics, models and effects** answer through the interfaces in `LodData.cs`, for which their components have to be made. Until then such a component counts as one that is there and has nothing to say, and that is reported.
 - **The graphics chip** says whether something hides an actor (`MakeOcclusion`). Without it no answer ever comes, and then nothing counts as hidden.
 - **The sequence of the game** switches it on (`SeqOneShotInitializeLODModule`). Before that, nothing is left out.
 
@@ -125,7 +125,7 @@ Two managers of the scene leave out what the player can't see anyway.
 **By place** (`SystemCulling`, `SystemCullingMgr`). A list in the exe of places, times, story flags and events, in which the forest, the sky, caves, cloth, dragons, the swarms of the miasma and single actors of the map are left out. The judge of the maps asks it before an
 actor is made, and the level of detail gets from it how much cloth moves.
 
-`ComponentLibrary.Culling` has both. What they need from others comes in through `Culling.World` (`ICullingWorld`): where the player and the camera are, in which cave, and which event runs. Without it, the position is that of the search for actors, and that is reported.
+`ComponentLibrary.Culling` has both. What they need from others comes in through `Culling.World` (`ICullingWorld`): where the player and the camera are, and in which cave. Without it, the position is that of the search for actors, and that is reported. Which event runs comes from the event manager of MSysEngineSharp.
 
 ## Stand-ins
 
