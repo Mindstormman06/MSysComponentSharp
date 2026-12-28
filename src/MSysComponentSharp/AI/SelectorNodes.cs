@@ -32,8 +32,8 @@ public sealed partial class BasicNodes
 
         // ---- by a value and by what the child says
         Kinds.Add("SelectorBoolTrigger", (c, d) => new TriggerSelector(c, d)); Kinds.Add("SelectorBoolChangeChildOnChildResultSuccess", (c, d) => new SuccessSelector(c, d));
-        Selector("SelectorGenericBoolWaitResultEnd", n => { var a = n.B("Bool"); byte yes = n.At("True"), no = n.At("False"); return first => !first && n.ChildResult is not (AIResult.Success or AIResult.Failure) ? null : a.Bool ? yes : no; });
-        Again("SelectorGenericRepeatChild", n => { var force = n.PB("ForceChangeChild"); byte child = n.At("Child"); return first => first || force.Bool || n.ChildResult == AIResult.Success ? child : null; });
+        Selector("SelectorGenericBoolWaitResultEnd", n => { var a = n.B("Bool"); byte yes = n.At("True"), no = n.At("False"); return first => !first && !n.ChildResult.IsDone() ? null : a.Bool ? yes : no; });
+        Again("SelectorGenericRepeatChild", n => { var force = n.PB("ForceChangeChild"); byte child = n.At("Child"); return first => first || force.Bool || n.ChildResult.Is(AIResult.Success) ? child : null; });
         Kinds.Add("SelectorChangeChildOnInputBoolTrue", (c, d) => new OnTrueSelector(c, d)); Kinds.Add("SelectorChangeChildOnInputBoolTrueHasNoTrue", (c, d) => new OnceTrueSelector(c, d));
         Kinds.Add("SelectorChangeChildOnResult", (c, d) => new ResultSelector(c, d)); Kinds.Add("SelectorChangeChildOnFinishResult", (c, d) => new FinishSelector(c, d));
         Kinds.Add("SelectorGenericSeqRepeatChild", (c, d) => new RepeatSelector(c, d)); Kinds.Add("SelectorStackNode", (c, d) => new StackSelector(c, d));
@@ -88,7 +88,7 @@ internal sealed class TriggerSelector(AIContext context, AINode data) : Selector
     protected override void Select(bool first)
     {
         byte now = Child; bool on = _on.Bool; if (now == NoChild) { ChooseAgain(on ? _yes : _no); return; }
-        if (on) { if (now == _no) Choose(_yes); } else if (_resets.Bool && now == _yes) { if (ChildResult != AIResult.Success) return; Choose(_no); }
+        if (on) { if (now == _no) Choose(_yes); } else if (_resets.Bool && now == _yes) { if (!ChildResult.Is(AIResult.Success)) return; Choose(_no); }
         if (_every.Bool && now == _yes && on) ChooseAgain(now);
     }
 }
@@ -99,7 +99,7 @@ internal sealed class SuccessSelector(AIContext context, AINode data) : Selector
     protected override void Bind() { _whenTrue = PB("IsChangeChildTrue"); _whenFalse = PB("IsChangeChildFalse"); _on = B("Bool"); _yes = FindChild("True"); _no = FindChild("False"); }
     protected override void Select(bool first)
     {
-        bool on = _on.Bool; if (Child == NoChild) { ChooseAgain(on ? _yes : _no); return; } bool done = ChildResult == AIResult.Success;
+        bool on = _on.Bool; if (Child == NoChild) { ChooseAgain(on ? _yes : _no); return; } bool done = ChildResult.Is(AIResult.Success);
         if (on) { if (done && _whenTrue.Bool) ChooseAgain(_yes); else Choose(_yes); } else if (done && _whenFalse.Bool) ChooseAgain(_no); else if (Child == _yes) Choose(_no);
     }
 }
@@ -160,10 +160,10 @@ internal sealed class FinishSelector(AIContext context, AINode data) : SelectorB
     protected override void Bind() { _watched = FindChild("ObservedChild"); _good = FindChild("ChildOnSuccess"); _bad = FindChild("ChildOnFailure"); }
     protected override void Select(bool first)
     {
-        if (!IsEntered) { Choose(_watched); return; } if (Child != _watched) return; if (ChildResult == AIResult.Success) Choose(_good); else if (ChildResult == AIResult.Failure) Choose(_bad);
+        if (!IsEntered) { Choose(_watched); return; } if (Child != _watched) return; if (ChildResult.Is(AIResult.Success)) Choose(_good); else if (ChildResult.Is(AIResult.Failure)) Choose(_bad);
     }
     protected override AIResult GetResult() => Child == _watched && IsChildDone ? AIResult.Busy : ChildResult;
-    protected override void UpdateUpdateStatus() { if (IsChildDone && Ask(this) is not (AIResult.Success or AIResult.Failure)) Flags |= AIElementFlags.UpdatesAgain; }
+    protected override void UpdateUpdateStatus() { if (IsChildDone && !Ask(this).IsDone()) Flags |= AIElementFlags.UpdatesAgain; }
 }
 
 internal sealed class RepeatSelector(AIContext context, AINode data) : SelectorBase(context, data)

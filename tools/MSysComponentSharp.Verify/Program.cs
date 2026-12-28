@@ -11,8 +11,10 @@
 //        MSysComponentSharp.Verify --logic <romfs> [Logic-1.2.1.txt.gz] [case out]    the logic of maps (tools/Nodes/logicreference.py), in files of the game and in made-up ones; exit code 1 if one differs
 //        MSysComponentSharp.Verify --maplogic <romfs>                               makes the logic of all groups in the maps with the nodes of this library and lets it run
 //        MSysComponentSharp.Verify --logickinds <romfs> <kinds.txt> <tags.json>       writes the names of the logic nodes that the library has, and the tags of all, for tools/Nodes/logicreference.py
+//        MSysComponentSharp.Verify --lod [romfs] [Lod-1.2.1.txt.gz]                 the level of detail (tools/LOD/lodreference.py); with the romfs also its parameter files; exit code 1 if anything differs
 
 if (args.Length > 0 && args[0] == "--nodes") return NodeCheck.Run(args);
+if (args.Length > 0 && args[0] == "--lod") return LodCheck.Run(args);
 if (args.Length > 1 && args[0] == "--nodekinds") { File.WriteAllLines(args[1], MSysComponentSharp.AI.BasicNodes.Names.Order(StringComparer.Ordinal)); return 0; }
 if (args.Length > 3 && args[0] == "--logickinds") return LogicCheck.WriteKinds(args);
 if (args.Length > 1 && args[0] == "--logic") return LogicCheck.Run(args[1..]);

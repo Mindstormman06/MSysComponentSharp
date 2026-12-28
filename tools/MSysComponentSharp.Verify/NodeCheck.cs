@@ -1,3 +1,4 @@
+using MSysComponentSharp.LevelOfDetail;
 using System.Globalization;
 using System.IO.Compression;
 using System.Numerics;
@@ -29,11 +30,25 @@ sealed class NodeCheck : IAINodeFactory
 
     private NodeCheck(uint seed, string kind, AIFile[] files, Func<Blackboard[]> boards, byte[]? definitions = null)
     {
+        if (kind.Contains("LOD") || kind.Contains("QueryVFRCounter")) _lod = (seed >> 3) % 5 != 0 ? new() : null;
         _files = files; _game = kind.EndsWith(".ainb"); _look = kind.Contains("Blackboard"); _nulls = seed % 4 == 0; _row = seed ^ 0x33333333; Vector3 home = Raw(), at = Raw(); var r = Enumerable.Range(0, 9).Select(_ => NextFloat()).ToArray();
         _row = seed ^ 0x22222222; var scale = Raw(); Next(8); var turn = Rotation();
         for (int k = 1; k < 3; k++) { var h = NextVector(); var p = NextVector(); _links[k] = new Someone($"actor{k}", Turned(Rotation(), p), Transform.Identity.At(h)); }
-        _links[3] = new Nowhere(); _plugs = kind.Contains("Logic") && !kind.Contains("Logical") && !_game; if (_plugs) OpenPlugs(seed ^ 0x44444444, definitions!); _row = seed; _odd = seed % 5 == 3; var b = boards(); _me = new("actor", Turned(r, at), Turned(turn, home)) { Blackboard = b[0], Group = b[1], Scale = scale, Link = _link, HasBinder = _bound };
+        _links[3] = new Nowhere(); _plugs = kind.Contains("Logic") && !kind.Contains("Logical") && !_game; if (_plugs) OpenPlugs(seed ^ 0x44444444, definitions!); _row = seed; _odd = seed % 5 == 3; var b = boards(); _me = new("actor", Turned(r, at), Turned(turn, home)) { Blackboard = b[0], Group = b[1], Scale = scale, Link = _link, HasBinder = _bound, LevelOfDetail = _lod };
         _c = new(new() { Actor = _me, Files = files, Factory = this, SlotCount = 1 + (int)((seed >> 1) % 4), Random = new(seed), Report = t => { if (!t.EndsWith("compiled into the exe") && !t.EndsWith("the blackboard of the animations")) _out.Add("not built: " + t); } });
+    }
+
+    // ---- how much of the actor is calculated. Nothing here looks at the actor for it
+    private readonly LodStub? _lod;
+    private sealed class LodStub() : LodState(null)
+    {
+        public void Change(float time, uint demand, ulong flags, uint game) { Time = time; Demand = demand; Flags = (LodFlags)flags; GameFlags = (LodGameFlags)game; }
+        private static Exception No => new NotSupportedException();
+        public override int Id => throw No; public override bool IsCalculating => throw No; public override bool IsPaused => throw No; public override Transform Transform => throw No; public override Vector3 Scale => throw No; public override BoundingBox Bounds => throw No;
+        public override bool IsDrawable => throw No; public override bool HasCalculated => throw No; public override uint PauseMask => throw No; public override bool PauseMaskChanged => throw No; public override void WaitForPauseMask() => throw No;
+        public override void SetSkipsEffects(bool on) => throw No; public override void RequestPause() => throw No; public override byte? GetInterval(int job) => throw No; public override void SetInterval(int job, byte interval) => throw No; public override byte GetOffset(int job) => throw No;
+        public override float FrameTime => throw No; public override IEnumerable<LodState?> Dependents => throw No; public override LodLink? Own => throw No; public override LodLink? Bound => throw No; public override ILodPhysics? Physics => throw No; public override ILodModel? Model => throw No;
+        public override ILodXLink? XLink => throw No; public override ILodEventMember? Event => throw No; public override int? SimpleMode => throw No; protected override ILodOcclusion MakeOcclusion() => throw No;
     }
 
     // ---- the actor's node in the logic of the map, made up
@@ -56,7 +71,7 @@ sealed class NodeCheck : IAINodeFactory
     }
     private static Transform Turned(float[] r, Vector3 at) => new(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], at);
 
-    private sealed record Someone(string Name, Transform Transform, Transform HomeNow) : IAIActor, IBlackboardHolder, ILogicHolder { public ActorLogicLink? Link { get; init; } public bool HasBinder { get; init; } public Blackboard? Blackboard { get; init; } public Blackboard? Group { get; init; } public Vector3 Scale { get; init; } = Vector3.One; public override string ToString() => Name; }
+    private sealed record Someone(string Name, Transform Transform, Transform HomeNow) : IAIActor, IBlackboardHolder, ILogicHolder, ILodOwner { public LodState? LevelOfDetail { get; init; } public ActorLogicLink? Link { get; init; } public bool HasBinder { get; init; } public Blackboard? Blackboard { get; init; } public Blackboard? Group { get; init; } public Vector3 Scale { get; init; } = Vector3.One; public override string ToString() => Name; }
     private sealed class Nowhere { public override string ToString() => "actor3"; }
 
     // ---- the row of numbers
@@ -158,6 +173,7 @@ sealed class NodeCheck : IAINodeFactory
         var l = c.Elements.Where(e => e != null && (e.Flags & AIElementFlags.Entered) != 0).Select(e => $"{e!.Data.Index}:{(int)e.Result}{(e.Child != AIElement.NoChild ? $">{e.Child}" : "")}{(e.Skips != 0 ? $"!{e.Skips:x}" : "")}").ToArray(); if (l.Length > 0) _out.Add($"in 0 {string.Join(' ', l)}");
         if (c.Elements[0] is { Data.Outputs.Count: > 0 } x) _out.Add($"out 0 {string.Join(' ', Enumerable.Range(0, 6).SelectMany(t => x.Data.Outputs.Where(o => (int)o.Type == t).Select((o, k) => Text((AIType)t, new(x.OutputAt((AIType)t, k)), o.Class))))}");
         if (_plugs) _out.Add("plugs " + string.Join(' ', _plugOut.Select(p => Text(p.Type, new(p.Cell), null))));
+        if (_lod != null) _out.Add($"lod {_lod.Demand:x} {(ulong)_lod.Flags:x} {(uint)_lod.GameFlags:x}");
         if (!_look) return;
         _out.Add("board " + string.Join(' ', BoardOrder.SelectMany(t => Enumerable.Range(0, c.Blackboard.Count(t)).Select(k => t != AIType.Pointer ? Text(t, new(c.Blackboard[t, k]), null) : c.Blackboard[t, k].Pointer switch { null => "0", int v => v.ToString(), Someone or Nowhere => "p" + c.Blackboard[t, k].Pointer!.ToString()![^1], _ => "p" }))));
         for (int k = 0; k < 2; k++) { var now = BlackboardCheck.Dump(k == 0 ? _me.Blackboard! : _me.Group!); foreach (string b in now) if (!_last[k].Contains(b)) _out.Add((k == 0 ? "own " : "group ") + b); _last[k] = now; }
@@ -186,6 +202,7 @@ sealed class NodeCheck : IAINodeFactory
             case "release": _link!.Release(); break;
             case "message":
                 var m = line[8..].Split('|'); _out.Add("taken " + (_link!.OnMessage(Convert.ToUInt32(m[0], 16), m[1] == "none" ? null : new(MSysROMSharp.Hashing.Murmur3.Hash(m[1]), m[2] == "1", int.Parse(m[3]), BitConverter.UInt32BitsToSingle(Convert.ToUInt32(m[4], 16)), m[5], new(1, 2, int.Parse(m[6])))) ? 1 : 0)); break;
+            case "lod": if (_lod != null) { var q = line.Split(' '); _lod.Change(BitConverter.UInt32BitsToSingle(Convert.ToUInt32(q[1], 16)), Convert.ToUInt32(q[2], 16), Convert.ToUInt64(q[3], 16), Convert.ToUInt32(q[4], 16)); } break;
             case "sync": _me.Group!.Synchronize(); break;
         }
     }

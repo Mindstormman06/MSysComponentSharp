@@ -77,7 +77,7 @@ public sealed partial class BasicNodes
                     var lod = n.PB("IsConsiderLOD"); var progress = n.OF("Progress"); var rest = n.OF("Rest"); var end = n.OB("isEnd"); var all = number(n, "Num"); var start = number(n, "Start");
                     return () =>
                     {
-                        if (!n.IsEntered) { total = all(); left = total - start(); } else { if (lod.Bool && n.Actor is ActorBase) n.Context.Controller.Report("AI: the frames that the level of detail left out"); if (0f < left) left += n.Frames * -1f; }
+                        if (!n.IsEntered) { total = all(); left = total - start(); } else { if (lod.Bool && n.Lod is { } l) left -= l.Time; if (left <= 0f) return; left += n.Frames * -1f; }
                         if (total <= 0f) { progress.Set(1f); rest.Set(0f); end.Set(true); } else { progress.Set(1f - left / total); rest.Set(left); end.Set(left <= 0f); }
                     };
                 }, Runs.Query);

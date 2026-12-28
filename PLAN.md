@@ -1,6 +1,6 @@
 # MSysComponentSharp: plan
 
-`MSysComponentSharp` is a working name. Stages 1, 2 and the first half of 3 are built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
+`MSysComponentSharp` is a working name. Stages 1 to 4 are built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
 
 ## What it is
 
@@ -43,10 +43,12 @@ The other 8,284 entries of the AI files: values of `.gdyml` files, of 255 classe
 
 It needs both stages before it. After it, actors decide things by themselves for the first time.
 
-### 4. Level of detail
+### 4. Level of detail (done)
 
-The LOD component's own calculation (0x7100dde8e0, 0x7100d39708): how far away an actor counts as simple, and in which frames its jobs run then. What the actor makes of it is in MSysEngineSharp already. It needs nothing of stages 2
-and 3, so the two can change places.
+- The LOD component (0x7100a2a604, 0x7100d39708) and the module that decides for all actors (`LODModule::calc`, 0x710077fa74): how far away an actor counts as simple, and in which frames its jobs run then.
+- The rules of the game on top (`game::lod::LODCallback`), and the AI nodes that switch it.
+- Physics, models, effects, cameras and the graphics chip answer through interfaces. The libraries that build them fill these in.
+- Two parts wait for stage 5: missing important actors near the player, and which actors a group waits for.
 
 ### 5. Areas that cull
 

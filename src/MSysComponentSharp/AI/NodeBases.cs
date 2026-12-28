@@ -1,3 +1,4 @@
+using MSysComponentSharp.LevelOfDetail;
 using System.Numerics;
 using MSysComponentSharp.Blackboards;
 using MSysEngineSharp.Actors;
@@ -84,6 +85,8 @@ internal abstract class BasicNode(AIContext context, AINode data) : AIElement(co
     /// <summary>That of the AI group the actor belongs to (+0x30 of its PreActor, 0x71010e3f2c).</summary>
     public Blackboard? Group => Actor switch { ActorBase a => a.Get<ActorBlackboard>(ComponentSlots.Blackboard)?.Group, IBlackboardHolder h => h.Group, _ => null };
     /// <summary>The actor's end of the logic of the map (the component ActorLogicNode).</summary>
+    /// <summary>What the LODComponent of the actor knows. Null: it has none.</summary>
+    protected internal LodState? Lod => Actor switch { ActorBase a => a.Get<ActorLod>(ComponentSlots.LOD)?.State, ILodOwner h => h.LevelOfDetail, _ => null };
     public ActorLogicLink? Link => Actor switch { ActorBase a => a.Get<ActorLogicNode>(ActorLogicNode.Slot)?.Link, ILogicHolder h => h.Link, _ => null };
     /// <summary>What a node finds in one of the four blackboards it may name: 0 that of the AI, 1 that of the actor, 2 that of its group, 3 that of its animations. Null: there is no such entry.</summary>
     public object? Look(int board, BlackboardType type, string name)
@@ -181,7 +184,7 @@ internal abstract class SelectorBase(AIContext context, AINode data) : BasicNode
     public AIResult ChildResult => Child == NoChild ? Has(AIElementFlags.ChildIsCutOff) ? AIResult.Success : AIResult.None : ChildAt(Child) is { } c ? Ask(c) : AIResult.None;
     protected override AIResult GetResult() => ChildResult;
     /// <summary>isChildFinished (0x7100fd1ba8)</summary>
-    protected bool IsChildDone => ChildResult is AIResult.Success or AIResult.Failure;
+    protected bool IsChildDone => ChildResult.IsDone();
     /// <summary>Unless it runs already. A name that is not there chooses nothing.</summary>
     protected void Choose(byte child) { if (child != NoChild) TrySetChild(child); }
     /// <summary>From the start, even if it runs already.</summary>

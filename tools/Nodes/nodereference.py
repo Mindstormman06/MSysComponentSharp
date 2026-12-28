@@ -30,15 +30,17 @@ def boards():
 def start(prefix, kinds, usage):
     global E, U; P.load_image(prefix); U = usage; E = NodeExe(kinds, boards())
 def work(a):
-    kind, seed, whole = a; r = random.Random(seed); d = M.made(r, kind, U[kind]); out = ['case\t%d\t%s\t%s' % (seed & 0xffffffff, kind, base64.b64encode(d).decode())]; e = E; index = 0; look = 'Blackboard' in kind; plugs = 'Logic' in kind and 'Logical' not in kind; file = N.NodeExe.definitions(r) if plugs else b''; out[0] += '\t' + base64.b64encode(file).decode() if plugs else ''
+    kind, seed, whole = a; r = random.Random(seed); d = M.made(r, kind, U[kind]); out = ['case\t%d\t%s\t%s' % (seed & 0xffffffff, kind, base64.b64encode(d).decode())]; e = E; index = 0; look = 'Blackboard' in kind; plugs = 'Logic' in kind and 'Logical' not in kind; lods = 'LOD' in kind or 'QueryVFRCounter' in kind; file = N.NodeExe.definitions(r) if plugs else b''; out[0] += '\t' + base64.b64encode(file).decode() if plugs else ''
     def do(what, action): out.append('> ' + what); e.log = []; action(); out.extend(e.log)
     try:
         if e.order(d, lambda n, c: None) is None: return kind, None, 'a module'
         e.open([d], seed & 0xffffffff); last = [[], []]
         if plugs: e.open_plugs(seed & 0xffffffff, file)
+        if lods: e.open_lod(seed & 0xffffffff)
         def show():
             e.state(); e.outputs(index)
             if plugs: e.show_plugs()
+            if lods: e.show_lod()
             if not look: return
             e.log.append(e.ai_board())
             for k in (0, 1):
@@ -49,6 +51,7 @@ def work(a):
             if r.random() < .12: do('leave', lambda: (e.leave(), show())); do('command 1 Root', lambda: e.set_command('Root', 1))
             if look and r.random() < .3: do('sync', e.synchronize)
             if plugs: do('plugs', e.change_plugs)
+            if lods and r.random() < .5: q = r.choice([0., .5, 1., 1., 2., 3.25, 10., -1.]), r.getrandbits(32), r.getrandbits(63), r.getrandbits(32); do('lod %08x %x %x %x' % (bits(q[0]), *q[1:]), lambda: e.change_lod(*q))
             if plugs and r.random() < .1: do('release', e.release_plugs)
             if plugs and r.random() < .1: do('reset', e.reset_plugs)
             for _ in range(r.choice([0, 0, 1, 2, 4]) if plugs else 0):

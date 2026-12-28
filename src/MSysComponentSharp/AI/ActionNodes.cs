@@ -1,3 +1,4 @@
+using MSysComponentSharp.LevelOfDetail;
 using MSysComponentSharp.Blackboards;
 using MSysEngineSharp.Actors;
 using MSysEngineSharp.AI;
@@ -21,6 +22,7 @@ public sealed partial class BasicNodes
         Kinds.Add("ExecuteGenericCounterNoResetUntilFinish", (c, d) => new CounterThatGoesOn(c, d)); Kinds.Add("ExecuteGenericCounterWithCondition", (c, d) => new CounterWithCondition(c, d, false));
         Kinds.Add("ExecuteGenericCounterWithConditionAndAnytimeReset", (c, d) => new CounterWithCondition(c, d, true)); Kinds.Add("ExecuteGenericCounterWithObservedFlag", (c, d) => new CounterWithObservedFlag(c, d));
         Kinds.Add("ExecuteGenericCounterWithIncreaseAndDecrease", (c, d) => new CounterUpAndDown(c, d)); Kinds.Add("ExecuteGenericCounterWithSetRate", (c, d) => new CounterWithRate(c, d));
+        Kinds.Add("ExecuteGenericCounterDisableLOD", (c, d) => new CounterWithoutLod(c, d));
         Kinds.Add("ExecuteGenericWaitFramByPlug", (c, d) => new WaitNode(c, d, "S32", null)); Kinds.Add("ExecuteGenericWaitFramByPlugWithStepRate", (c, d) => new WaitNode(c, d, "Frame", "StepRate"));
         Kinds.Add("ExecuteGenericWaitFrame", (c, d) => new WaitFrameNode(c, d)); Kinds.Add("ExecuteGenericVFRCounter", (c, d) => new FrameCounterNode(c, d)); Kinds.Add("ExecuteGenericPIDController", (c, d) => new PidNode(c, d));
 
@@ -37,6 +39,13 @@ public sealed partial class BasicNodes
             var name = n.S("MaskName"); return () => { uint mask = 0; foreach (var (at, bit) in parts) if (at.Bool) mask |= bit; (n.Actor as ActorBase)?.PushPauseMask(name.String, mask); n.Succeed(); };
         });
 
+        // ---- how much of the actor is calculated
+        Kinds.Add("ExecuteLODHoldDisableCounter", (c, d) => new LodNode(c, d, (l, on) => { if (on) l.KeepCalculating(1); else l.StopCalculating(1); }));
+        Kinds.Add("ExecuteLODHoldForbidPushJobDisable", (c, d) => new LodNode(c, d, (l, on) => l.Flags = on ? l.Flags | LodFlags.IsLifted : l.Flags & ~LodFlags.IsLifted));
+        Lod("ExecuteLODForbidModelOnlyLODForAI", LodGameFlags.Bit16); Lod("ExecuteLODForbidModelOnlyLODForZonauGolemServant", LodGameFlags.Bit16); Lod("ExecuteGameBalanceAllowModelOnlyLOD", LodGameFlags.Bit14);
+        static void Lod(string kind, LodGameFlags f) => Kinds.Add(kind, (c, d) => new LodNode(c, d, (l, on) => l.GameFlags = on ? l.GameFlags | f : l.GameFlags & ~f));
+        Kinds.Add("ExecuteDisableModelOnlyLODInDelayForNotice", (c, d) => new LodNoticeNode(c, d));
+
         // ---- the logic of the map
         Kinds.Add("ExecuteLogicSetBool", (c, d) => new LogicSetNode(c, d, (n, l) => l.Set(n.Name, n.B("Bool").Bool)));
         Kinds.Add("ExecuteLogicSetContraryBool", (c, d) => new LogicSetNode(c, d, (n, l) => { bool v = n.B("Bool").Bool; l.Set(n.Name, v); l.Set(n.Contrary, !v); }));
@@ -52,6 +61,35 @@ public sealed partial class BasicNodes
         static void Setting(string kind, string input, AIType from, BlackboardType to, Func<AIRef, object?> value) =>
             Kinds.Add("ExecuteBlackboardSet" + kind, (c, d) => new BlackboardSetNode(c, d, input, from, to, value) { Boards = to is BlackboardType.U8 or BlackboardType.U32 ? 0b0110 : 0b1111 });
     }
+}
+
+/// <summary>Changes something for as long as it runs.</summary>
+internal sealed class LodNode(AIContext context, AINode data, Action<LodState, bool> set) : BasicNode(context, data)
+{
+    protected override void Bind() { }
+    protected override void Enter(in AIStep step)
+    {
+        if (Lod is { } l) set(l, true);
+        // 0x71010e5780: from now on there is nothing to do in a step, apart from its attachments and transitions. It has no result
+        bool a = !Has(AIElementFlags.HasAttachments), t = !Has(AIElementFlags.HasTransitions); Skips = (byte)(Skips & 0xc0 | 0x26 | (a ? 8 : 0) | (t ? 16 : 0) | (a && t ? 1 : 0));
+    }
+    protected override void Leave(in AIStep step) { if (Lod is { } l) set(l, false); }
+}
+
+/// <summary>game::ai::execute::ExecuteDisableModelOnlyLODInDelayForNotice: calculates fully, but not on account of its second step (0x7101322c20, 0x7101322c50).</summary>
+internal sealed class LodNoticeNode(AIContext context, AINode data) : BasicNode(context, data)
+{
+    private bool _goesOn;
+    protected override void Bind() { }
+    protected override void Enter(in AIStep step) { Lod?.CalculateNow(); _goesOn = false; }
+    protected override void Update(in AIStep step) { if (_goesOn) Lod?.CalculateNow(); else _goesOn = true; }
+}
+
+/// <summary>game::ai::execute::ExecuteGenericCounterDisableLOD (0x7101c90638, 0x7101c90678).</summary>
+internal sealed class CounterWithoutLod(AIContext context, AINode data) : CounterNode(context, data)
+{
+    protected override void Update(in AIStep step) { base.Update(step); Lod?.KeepCalculating(1); }
+    protected override void Leave(in AIStep step) => Lod?.StopCalculating(1);
 }
 
 /// <summary>Always gives the same result.</summary>

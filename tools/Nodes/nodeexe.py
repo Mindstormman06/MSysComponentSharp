@@ -107,6 +107,13 @@ class NodeExe(RunnerExe):
         return s._pre
     def calc(s, frames, seconds): s.u.mem_write(s.time, struct.pack('<2f', frames, seconds)); super().calc(frames, seconds)
 
+    # ---- the LODComponent of the actor. One of five has none
+    def open_lod(s, seed): s.lod = s.keep(bytes(0x100)) if (seed >> 3) % 5 else 0; s.w(s.q(s.q(s.controller + 0x1f8) + 0x228) + 0xb0, s.lod)
+    def change_lod(s, time, demand, flags, game):
+        if s.lod: s.u.mem_write(s.lod + 0x88, struct.pack('<f', time)); s.u.mem_write(s.lod + 0x90, struct.pack('<I', demand)); s.w(s.lod + 0xb0, flags); s.u.mem_write(s.lod + 0x5c, struct.pack('<I', game))
+    def show_lod(s):
+        if s.lod: s.log.append('lod %x %x %x' % (s.i(s.lod + 0x90) & 0xffffffff, s.q(s.lod + 0xb0), s.i(s.lod + 0x5c) & 0xffffffff))
+
     # ---- the component ActorLogicNode: a made-up node of a map's logic, with inputs and outputs that have a name of this list, and a made-up file with the defaults
     PLUGS = ['', 'a', 'b', 'k0', 'Folder/Name.one.two', 'Folder/Sub/Name.one.two']
     MODULE, POST_LOGIC, RESET_LOGIC, MESSAGE_LOGIC, RELEASE_LOGIC = 0x710462fe18, 0x71010f3474, 0x710272236c, 0x71027223a0, 0x7101407294

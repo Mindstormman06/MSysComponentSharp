@@ -3,12 +3,13 @@
 The parts that actors are made of, after the TotK 1.2.1 exe. .NET 10, no packages. It goes into [MSysEngineSharp](../MSysEngineSharp), which makes and runs the actors, and gets its files from
 [MSysROMSharp](../MSysROMSharp). Both have to be in the folders next to this one. The plan with all stages is in [PLAN.md](PLAN.md).
 
-**Built: the blackboard, the game parameters and the AI of actors** (stages 1, 2 and the first half of 3). All others are still the stand-ins of MSysEngineSharp.
+**Built: the blackboard, the game parameters, the AI of actors with the logic of maps, and the level of detail** (stages 1 to 4). All others are still the stand-ins of MSysEngineSharp.
 
 ## Use
 
 ```csharp
-var system = new ModuleSystem(new ZeldaGameSystem(), ResourceSystem.OpenRomfs(romfs), SystemRegion.America, SystemLanguage.English);
+var game = new ZeldaGameSystem(); ComponentLibrary.Register(game.ModuleMgr);          // the modules of this library, before the engine makes them
+var system = new ModuleSystem(game, ResourceSystem.OpenRomfs(romfs), SystemRegion.America, SystemLanguage.English);
 system.Prepare();
 var actors = ((ActorModule)system.Modules[ActorModule.Slot].Module!).Actors;
 var components = new ComponentLibrary(actors);          // before the first actor is made
@@ -77,7 +78,7 @@ A name can lead into a structure: `A/B`, `A.B`, `List[2]`, `Map{Key}`.
 `ActorAI` is the component "AI", which 1,677 actors have: up to four AI files, each in its own part of the frame. MSysEngineSharp runs them, and this library gives them their nodes, the blackboard and the game parameters. The brain of characters (`BSA`) is
 another component and not built yet, so characters do only what they do beside it.
 
-- **301 kinds of nodes** (`BasicNodes`). They are the ones that need nothing but numbers, places, blackboards and random numbers. The files of the game have 5,740 kinds, but these 301 make up 31 of 100 nodes in them.
+- **330 kinds of nodes** (`BasicNodes`), 22 of them only for the logic of maps. They are the ones that need nothing but numbers, places, blackboards and random numbers. The files of the game have 5,740 kinds, but these make up 31 of 100 nodes in them.
 - **All other nodes** are stand-ins. They do nothing, and each kind is reported. A library that builds more of them puts its own `IAINodeFactory` into `ComponentLibrary.AI.Factories`.
 - **It counts like the exe**: 32-bit numbers in the same order, very small ones become 0, and what is not a number takes the same branches.
 - `IAIResetListener` and `IAIMessageListener` are for nodes that want to know when the actor starts over, or that take messages. What brings messages from one actor to another (`TransceiverModule`) is not built.
@@ -91,6 +92,25 @@ Three actors of the game delete themselves right away now, because their AI says
 
 It also does what looks like mistakes of the exe. Example: the input of a node with several sources and expressions gives each source its own copy of the expression.
 
+## Level of detail
+
+`LodModule` is module 36 of the game. Once per frame it looks at every actor and decides how much of it is calculated. `ActorLod` is its component in the actor.
+
+- **What it looks at**: how far the actor is from the point five units in front of the camera, whether it is in the picture, whether something hides it, what it stands on or is tied to, and whether it moves.
+- **What comes out**: an area (5 near to 1 far), a class (near, visible, hidden, far, out of the picture), and from these what is left out: the calculation, the cloth, the helper bones, the effects, the drawing. It also says how often the jobs of the actor run.
+- **Turns.** So that nothing stands still forever, a few of the actors that wait get their turn in each frame: 5 for the calculation, and as many as the game sets for the cloth.
+- **Links.** An actor that is carried does what the one that carries it does, up to the last one in the chain.
+- **The rules of the game** (`LodRules`) go on top: enemies, characters with a brain, what is for sale, and the switch for crowded places.
+
+What it needs from others:
+
+- **Cameras** come from outside: put a `LodView` with place and `LodFrustum` into `LodModule.Calculation.Views`. Without one, nothing is ever left out, as in the exe.
+- **Physics, models, effects and events** answer through the interfaces in `LodData.cs`, for which their components have to be made. Until then such a component counts as one that is there and has nothing to say, and that is reported.
+- **The graphics chip** says whether something hides an actor (`MakeOcclusion`). Without it no answer ever comes, and then nothing counts as hidden.
+- **The sequence of the game** switches it on (`SeqOneShotInitializeLODModule`). Before that, nothing is left out.
+
+Nine kinds of AI nodes belong to it: six that hold their actor in full detail or allow less, a counter that does the same while it runs, and the two counters `QueryVFRCounter...`, which can take off the time that the actor was left out.
+
 ## Stand-ins
 
 The library reports these through `ModuleSystem.StandIns` when they are used.
@@ -102,7 +122,8 @@ The library reports these through `ModuleSystem.StandIns` when they are used.
 | "AI: the node ...", "AI: the attachment ..." | A kind of node that is not built |
 | "AI: the module ..., which is compiled into the exe" | 369 modules of the game are classes in the exe, and it does not look at their files |
 | "AI: the blackboard of the animations" | Nodes can also write there. It belongs to the animations |
-| "AI: the frames that the level of detail leaves out" and "AI: the range of the weapon" | One setting of the counters and one of the distances |
+| "AI: the range of the weapon" | One setting of the distances |
+| "level of detail: ILod... of ..." | A component of the actor that is not built and could say more about it |
 
 Not there and not reported: the recorder for the developers (`BlackboardMgr`). The game switches it off.
 
@@ -155,9 +176,10 @@ Against the exe's own nodes in the same emulator (`tools/Nodes`), without a diff
 
 | | |
 |---|---|
-| Single nodes | 282 kinds, each in small made-up files. In the end 209,000 cases with 20 million lines, some of them with values that are not numbers |
+| Single nodes | 289 kinds, each in small made-up files. In the end 209,000 cases with 20 million lines, some of them with values that are not numbers |
 | The actor's end of the logic | 11 kinds of nodes with the exe's whole component: defaults from made-up files, messages, the start and the hand-over. 5,500 cases, 786,000 lines |
 | Files of the game | All 3,840 whole AI files that have one of these kinds and that the emulator can run, with the exe's own nodes next to each other. The other nodes were stand-ins on both sides, which answer by chance |
+| The same after stage 4 | 1,171 of these files, picked by chance, with the kinds of the level of detail as well. One file showed a mistake: a node may give any number of a blackboard as its result, and the exe asks about it with `1 << (result & 31)`, so that 34 counts as "success" |
 
 The folder has a smaller recording of both. Eight kinds are only read, not compared, because they need more of the running game than the emulator has: `QueryAvoidDuplicationRandomChoice` (the clock), `QueryGenericGetCurrentSpStepRate`, `QueryGenericIsSleepOrReady`, and those
 that delete or reset the actor or change its pause. The component around the nodes is only read too.
@@ -167,6 +189,24 @@ Two rounds of mistakes were planted. In the first, the small recordings in the f
 
 `--romactors` runs every actor of the game with its AI.
 
+### Level of detail
+
+Against the exe's own code in the same emulator (`tools/LOD/lodreference.py`), without a difference:
+
+| | |
+|---|---|
+| Made-up scenes | 25,500 with 113,000 frames: up to 14 actors with bodies, bones, cloth, links and events, up to 3 cameras, limits hit exactly, values that are not numbers. 29 values of each actor after each frame, and in which order they get their turn |
+| Files of the game | All 178 files with parameters for it, read by the exe |
+| The point in front of the camera | 4,000 |
+| AI nodes | 9 kinds, 3,600 cases |
+
+The folder has 700 of the scenes and all of the files and points.
+
+45 mistakes were planted, and 36 were noticed. Two of the other nine change nothing. Two need more actors waiting for a turn than the values of the game allow. The last five are limits hit exactly and one deep chain of links; these were only compared by reading.
+
+Only read, not compared: how `ActorLod` gets its values from the actor. That is where the one mistake was that the comparison could not show: a field of the PreActor was taken for its place in the renderer, but it says what the actor stands on. `--romactors` runs all actors with a camera that looks away: 13,116 of 14,186
+leave out their calculation, and 125 pause because their file says so.
+
 ### How to run them
 
 ```
@@ -175,6 +215,7 @@ dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --parameters 
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --nodes
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --logic <romfs>
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --maplogic <romfs>
+dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --lod <romfs>
 ```
 
-The recordings hold data of the game, so this folder is not for the public. `blackboardreference.py`, `parameterreference.py`, `nodereference.py` and `gamenodes.py` in `tools` say how to make them again.
+The recordings hold data of the game, so this folder is not for the public. `blackboardreference.py`, `parameterreference.py`, `nodereference.py`, `gamenodes.py` and `lodreference.py` in `tools` say how to make them again.
