@@ -3,7 +3,7 @@
 The parts that actors are made of, after the TotK 1.2.1 exe. .NET 10, no packages. It goes into [MSysEngineSharp](../MSysEngineSharp), which makes and runs the actors, and gets its files from
 [MSysROMSharp](../MSysROMSharp). Both have to be in the folders next to this one. The plan with all stages is in [PLAN.md](PLAN.md).
 
-**Built: the blackboard, the game parameters, the AI of actors with the logic of maps, the level of detail, and what is hidden by area and place** (stages 1 to 5). All others are still the stand-ins of MSysEngineSharp.
+**Built: the blackboard, the game parameters, the AI of actors with the logic of maps, the level of detail, and what is hidden by area and place** (stages 1 to 5). Which events begin and which signboards are there (stages 6 and 7) turned out to belong to the engine, and are in MSysEngineSharp. All other components are still the stand-ins of MSysEngineSharp.
 
 ## Use
 
@@ -171,7 +171,7 @@ The writes into real tables are made up too. What a custom value does by itself 
 
 Read in the exe, but not compared with a recording: that an actor is not made if a table is missing, and when the engine calls the component.
 
-`--romactors` makes every actor of the romfs with this library, runs it for some frames and deletes it: 15,180 made, nothing wrong. This finds crashes, but there is nothing of the exe to compare with.
+`--romactors` makes every actor of the romfs with this library, runs it for some frames and deletes it: 15,001 come, 368 have no files or files that the exe refuses, nothing wrong. 28 of them are signboards, which only wait, because nobody holds them here. This finds crashes, but there is nothing of the exe to compare with.
 
 51 mistakes were planted in the library, one at a time. The made-up tables alone show 50 of them; the last one changes nothing in what the library does.
 

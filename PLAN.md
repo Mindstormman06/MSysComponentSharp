@@ -1,6 +1,6 @@
 # MSysComponentSharp: plan
 
-`MSysComponentSharp` is a working name. Stages 1 to 4 are built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
+`MSysComponentSharp` is a working name. All 7 stages are built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
 
 ## What it is
 
@@ -61,9 +61,9 @@ How the event manager ranks the requests of actors for an event, and what become
 
 What happens in an event is not part of this stage. Neither are the AI nodes with which an actor asks for one.
 
-### 7. Signboards
+### 7. Signboards (done)
 
-`CraftSignboardMgrComponent`: which signboards and their people are there. Nothing else in this plan waits for it, so it comes last.
+`CraftSignboardMgr`: only one person with a signboard is there at a time, and after them nobody else comes for a minute. `GameActor` and the main sequence ask it directly, so it is in MSysEngineSharp too.
 
 ### Later: the brain, and messages
 
