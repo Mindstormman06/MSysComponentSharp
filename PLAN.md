@@ -38,6 +38,7 @@ The other 8,284 entries of the AI files: values of `.gdyml` files, of 255 classe
 
 - The AI component: makes the runner of MSysEngineSharp with the accessor of stages 1 and 2, and runs it in its places in the frame.
 - The logic of maps (`ActorLogic`): 22 kinds of nodes that the game has only there, and the blackboard that the actors of a group share. The runner for it and the binders to the actors are in MSysEngineSharp. All 6,631 groups with logic run.
+- `ActorLogicNode`: the actor's end of that logic, with the 11 kinds of AI nodes that go through it.
 - The nodes that act on physics, animation and so on stay stand-ins. Nodes that only read and write blackboards can be built here.
 
 It needs both stages before it. After it, actors decide things by themselves for the first time.

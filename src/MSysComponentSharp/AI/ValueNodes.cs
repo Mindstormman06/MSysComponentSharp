@@ -118,6 +118,10 @@ public sealed partial class BasicNodes
         Query("QueryActorGetUpDir", n => { var o = n.OV("UpDir"); return () => o.Set(Up(n.Place)); });
         Query("QueryActorGetUpwardDir", n => { var o = n.OV("Upward"); return () => o.Set(Up(n.Place)); });
         Query("QueryActorGetSideDir", n => { var o = n.OV("SideDir"); return () => o.Set(Side(n.Place)); });
+        static void Logic(string name, Func<ValueNode, Action<ActorLogicLink, uint>> what) => Query("QueryLogicGet" + name, n => { var key = n.S("PlugName"); uint hash = 0; n.Start = () => hash = MSysROMSharp.Hashing.Murmur3.Hash(key.String); var set = what(n); return () => { if (n.Link is { } l) set(l, hash); }; });
+        Logic("Bool", n => { var o = n.OB("Bool"); return (l, h) => o.Set(l.GetBool(h)); }); Logic("S32", n => { var o = n.OI("S32"); return (l, h) => o.Set(l.GetInt(h)); }); Logic("F32", n => { var o = n.OF("F32"); return (l, h) => o.Set(l.GetFloat(h)); });
+        Logic("String", n => { var o = n.OS("String"); return (l, h) => o.Set(l.GetString(h)); }); Logic("VoidPtr", n => { var o = n.OP("VoidPtr"); return (l, h) => o.Point(l.GetPointer(h)); });
+        Query("QueryActorHasActorLogicBinder", n => { var o = n.OB("Bool"); return () => o.Set(n.Actor switch { ActorBase a => a.PreActor?.Presence != null, ILogicHolder h => h.HasBinder, _ => false }); });
         Query("QueryActorGetScale", n => { var o = n.OV("Scale"); return () => { o.Set(n.Actor switch { ActorBase a => a.Scale, IBlackboardHolder h => h.Scale, _ => System.Numerics.Vector3.One }); }; });
         Values("QueryActorGetMat33F", Runs.Always | Runs.Succeeds, n => { var own = new AIMatrix33(); var o = n.OP("Mat33F"); return () => { own.Set(new(k => Number(n.Place, k))); o.Point(own); }; });
         Query("QueryActorGetPostionAndRotation", n => { var own = new AIMatrix34(); var o = n.OP("Mat34F"); return () => { own.Set(Matrix(n.Place)); o.Point(own); }; });

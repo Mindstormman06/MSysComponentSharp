@@ -83,6 +83,8 @@ internal abstract class BasicNode(AIContext context, AINode data) : AIElement(co
     public Blackboard? Own => Actor switch { ActorBase a => a.Get<ActorBlackboard>(ComponentSlots.Blackboard)?.Values, IBlackboardHolder h => h.Blackboard, _ => null };
     /// <summary>That of the AI group the actor belongs to (+0x30 of its PreActor, 0x71010e3f2c).</summary>
     public Blackboard? Group => Actor switch { ActorBase a => a.Get<ActorBlackboard>(ComponentSlots.Blackboard)?.Group, IBlackboardHolder h => h.Group, _ => null };
+    /// <summary>The actor's end of the logic of the map (the component ActorLogicNode).</summary>
+    public ActorLogicLink? Link => Actor switch { ActorBase a => a.Get<ActorLogicNode>(ActorLogicNode.Slot)?.Link, ILogicHolder h => h.Link, _ => null };
     /// <summary>What a node finds in one of the four blackboards it may name: 0 that of the AI, 1 that of the actor, 2 that of its group, 3 that of its animations. Null: there is no such entry.</summary>
     public object? Look(int board, BlackboardType type, string name)
     {
@@ -135,6 +137,9 @@ internal sealed class ValueNode(AIContext context, AINode data, Func<ValueNode, 
     private Action? _work;
     protected override string? SettingName => (runs & Runs.MayRunOnce) != 0 ? "OutputOnlyOnEnter" : null;
     protected override void Bind() => _work = bind(this);
+    /// <summary>Is done once, when all inputs are known.</summary>
+    public Action? Start;
+    protected override void Initialize() => Start?.Invoke();
     protected override void Enter(in AIStep step)
     {
         Time(step); _work?.Invoke(); if ((runs & Runs.MayRunOnce) != 0 && Setting) RunsOnce(); if ((runs & Runs.Succeeds) != 0) Succeed();

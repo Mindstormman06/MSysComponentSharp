@@ -3,7 +3,7 @@
 import base64, collections, gzip, json, multiprocessing, os, random, struct, sys, time
 import nodereference as W
 from nodeexe import *
-NOT = W.NOT | {'QueryGenericGetCurrentSpStepRate'}
+NOT = W.NOT | {'QueryGenericGetCurrentSpStepRate', 'QueryActorHasActorLogicBinder'} | {'QueryLogicGet' + k for k in ('Bool', 'S32', 'F32', 'String', 'VoidPtr')} | {'ExecuteLogicSet' + k for k in ('Bool', 'ContraryBool', 'S32', 'F32', 'VoidPtr')}
 
 def start(prefix, kinds, folder):
     global E, F, WHERE; P.load_image(prefix); E = NodeExe([k for k in kinds if k not in NOT], W.boards()); F = folder; WHERE = where(folder)

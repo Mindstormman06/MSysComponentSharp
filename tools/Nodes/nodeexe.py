@@ -107,6 +107,43 @@ class NodeExe(RunnerExe):
         return s._pre
     def calc(s, frames, seconds): s.u.mem_write(s.time, struct.pack('<2f', frames, seconds)); super().calc(frames, seconds)
 
+    # ---- the component ActorLogicNode: a made-up node of a map's logic, with inputs and outputs that have a name of this list, and a made-up file with the defaults
+    PLUGS = ['', 'a', 'b', 'k0', 'Folder/Name.one.two', 'Folder/Sub/Name.one.two']
+    MODULE, POST_LOGIC, RESET_LOGIC, MESSAGE_LOGIC, RELEASE_LOGIC = 0x710462fe18, 0x71010f3474, 0x710272236c, 0x71027223a0, 0x7101407294
+    @staticmethod
+    def definitions(r):
+        f = lambda: (0xd2, bits(r.choice([0.0, 1.5, -2.25, 30.0]))); one = {'Bool': lambda: r.random() < .5, 'Int': lambda: (0xd1, r.choice([0, 1, 7, 0xffffffff])), 'Float': f, 'String': lambda: r.choice(['', 'one', 'two words']), 'Vector3': lambda: [f(), f(), f()], 'const void': lambda: ''}
+        def entry(): return {'Inputs': {k: {n: {'default': v()} for n in NodeExe.PLUGS if r.random() < .5} for k, v in one.items() if r.random() < .8}, 'Tags': ['ActorLogic']} if r.random() < .95 else {'Tags': ['ActorLogic']}
+        return P.byml({n: entry() for n in ('ActorLogicA', 'ActorLogicB', 'Other') if r.random() < .9} or {'Other': entry()})[0]
+    def open_plugs(s, seed, file):
+        S = s.plug_script = Script(seed ^ 0x44444444); how = S.next(8); u = s.u; actor = s.q(s.controller + 0x1f8); c = s.component = s.keep(bytes(0x1c0)); node = s.keep(bytes(0x80)); binder = s.keep(struct.pack('<2Q', 0, node if how != 1 else 0)); s.plug_in, s.plug_out = [], []; entries = []
+        pointers = s.keep(bytes(8 * len(s.PLUGS))); count = 0
+        for name in s.PLUGS:
+            for t, kind in ((1, 0), (0, 1), (2, 2), (3, 3), (5, 6)):
+                for out in (0, 1):
+                    if S.next(3) == 0: continue
+                    k = {0: 8, 1: 7, 2: 9, 5: 13}.get(t) if out else kind
+                    if k is None: continue
+                    if out and t == 5: a = pointers + 8 * count; count += 1
+                    else: a = s.keep(bytes(0x20))
+                    if t == 3: s.write(3, a, '')
+                    (s.plug_out if out else s.plug_in).append((t, a)); entries.append((murmur(name.encode()) ^ k, a | (out if t == 5 else 0), k))
+        after = 0
+        for h, a, k in sorted(entries, reverse=True): e = s.keep(bytes(0x40)); u.mem_write(e, struct.pack('<QQQI', 0, after, 0, h)); s.w(e + 0x28, a); u.mem_write(e + 0x38, bytes([k])); after = e      # a tree without branches to the left
+        if not hasattr(s, '_outs'): s._outs = s.trap(lambda: s.ret(s.pointers)); s._data = s.trap(lambda: s.ret(s.q(s.x(0) + 0x30)))
+        s.pointers = pointers; data = s.keep(bytes(0x90)); u.mem_write(data + 0x8c, struct.pack('<i', count)); held = s.keep(struct.pack('<4Q', 0, 0, s._outs, 0)); s.w(held, held); table = bytearray(0xa0); table[0x98:] = struct.pack('<Q', s._data)
+        s.w(node, s.keep(bytes(table))); s.w(node + 0x10, held); s.w(node + 0x20, after); s.w(node + 0x30, data); root = struct.unpack_from('<I', file, 12)[0]; module = s.keep(bytes(0x40)); s.w(module + 0x38, s.keep(struct.pack('<QII', s.keep(file), root, file[root]))); s.w(s.q(s.MODULE), module)
+        s.w(c + 8, s.keep(b'Work/Logic/NodeDefinition/Node/ActorLogicA.aidefn\0')); u.mem_write(c + 0x30, b'\1'); u.mem_write(c + 0x50, struct.pack('<I', murmur(b''))); s.call(s.POST_LOGIC, c, s.keep(struct.pack('<4Q', actor, 0, 0, 0)))
+        s.w(s.pre + 0x80, binder if how else 0); slots = s.q(actor + 0x228); s.w(slots + 0xd0, c); u.mem_write(c + 0x58, bytes(0x1c))
+        if how > 2: s.reset_plugs()
+    def reset_plugs(s): s.call(s.RESET_LOGIC, s.component)
+    def release_plugs(s): s.call(s.RELEASE_LOGIC, s.component)
+    def message_plugs(s, kind, name, b, i, f, v, x):
+        data = s.keep(bytes(0x28)); s.u.mem_write(data, struct.pack('<IB3xif', murmur(name.encode()), b, i, f)); s.w(data + 0x10, s.text(v)); s.u.mem_write(data + 0x18, struct.pack('<3f', *x)); m = s.keep(struct.pack('<IIQQ', 0, kind, 0, 0 if name == 'none' else data)); s.log.append('taken %d' % (s.call(s.MESSAGE_LOGIC, s.component, m) & 1))
+    def change_plugs(s):
+        for t, a in s.plug_in: s.write(t, a, s.plug_script.value(t, s.PLUGS))
+    def show_plugs(s): s.log.append('plugs ' + ' '.join(text(s.read(t, a), t) for t, a in s.plug_out))
+
     # ---- the stand-ins give pointers by the class that the file says, and the values of real nodes are looked at by it too
     def classes(s, f, p, out): return [f.str(f.i(q + 4)) for t, n, q in f.params(p + 0x30, f.io[1 if out else 0::2], OSIZE if out else ISIZE, (5,), 16, 8 if out else 0)]
     def answer(s, what, first):

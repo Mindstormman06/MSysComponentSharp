@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\MSysEngineSharp\src\MSysEngineSharp\MSysEngineSharp.csproj" />
+    <ProjectReference Include="..\..\..\MSysEngineSharp\src\MSysEngineSharp.Game\MSysEngineSharp.Game.csproj" />
     <InternalsVisibleTo Include="MSysComponentSharp.Verify" />
   </ItemGroup>
 

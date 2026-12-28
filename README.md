@@ -77,10 +77,15 @@ A name can lead into a structure: `A/B`, `A.B`, `List[2]`, `Map{Key}`.
 `ActorAI` is the component "AI", which 1,677 actors have: up to four AI files, each in its own part of the frame. MSysEngineSharp runs them, and this library gives them their nodes, the blackboard and the game parameters. The brain of characters (`BSA`) is
 another component and not built yet, so characters do only what they do beside it.
 
-- **289 kinds of nodes** (`BasicNodes`). They are the ones that need nothing but numbers, places, blackboards and random numbers. The files of the game have 5,740 kinds, but these 289 make up 31 of 100 nodes in them.
+- **301 kinds of nodes** (`BasicNodes`). They are the ones that need nothing but numbers, places, blackboards and random numbers. The files of the game have 5,740 kinds, but these 301 make up 31 of 100 nodes in them.
 - **All other nodes** are stand-ins. They do nothing, and each kind is reported. A library that builds more of them puts its own `IAINodeFactory` into `ComponentLibrary.AI.Factories`.
 - **It counts like the exe**: 32-bit numbers in the same order, very small ones become 0, and what is not a number takes the same branches.
 - `IAIResetListener` and `IAIMessageListener` are for nodes that want to know when the actor starts over, or that take messages. What brings messages from one actor to another (`TransceiverModule`) is not built.
+
+`ActorLogicNode` is the actor's end of the logic of its map: through its `Link`, AI nodes and other components read the inputs of the node that stands for the actor and write its outputs. Until the actor calculates, and once the map has taken its PreActor
+back, the inputs have the defaults of the node's definition (`Logic/NodeDefinition`). Messages (0x7a200000 to 0x7a200009) can put other values in their place. The node `ExecuteLogicSetHoldingActor` needs the component that holds actors, and stays a stand-in.
+
+One mistake of the exe is not copied to the bit: the file has the defaults of the four float inputs as text ("5"), the exe wants numbers, and so it takes what is left in memory, the upper half of an address. As a float that is less than 1e-42. Here it is 0.
 
 Three actors of the game delete themselves right away now, because their AI says so: `SmokeBomb_Smoke` and two eye bolts that nothing is tied to.
 
@@ -151,9 +156,10 @@ Against the exe's own nodes in the same emulator (`tools/Nodes`), without a diff
 | | |
 |---|---|
 | Single nodes | 282 kinds, each in small made-up files. In the end 209,000 cases with 20 million lines, some of them with values that are not numbers |
+| The actor's end of the logic | 11 kinds of nodes with the exe's whole component: defaults from made-up files, messages, the start and the hand-over. 5,500 cases, 786,000 lines |
 | Files of the game | All 3,840 whole AI files that have one of these kinds and that the emulator can run, with the exe's own nodes next to each other. The other nodes were stand-ins on both sides, which answer by chance |
 
-The folder has a smaller recording of both. Seven kinds are only read, not compared, because they need more of the running game than the emulator has: `QueryAvoidDuplicationRandomChoice` (the clock), `QueryGenericGetCurrentSpStepRate`, `QueryGenericIsSleepOrReady`, and those
+The folder has a smaller recording of both. Eight kinds are only read, not compared, because they need more of the running game than the emulator has: `QueryAvoidDuplicationRandomChoice` (the clock), `QueryGenericGetCurrentSpStepRate`, `QueryGenericIsSleepOrReady`, and those
 that delete or reset the actor or change its pause. The component around the nodes is only read too.
 
 Two rounds of mistakes were planted. In the first, the small recordings in the folder noticed 43 of 60. One of the other 17 showed a gap: no case had a target right where the actor stands. That is tested now. The rest of what was not noticed, in both rounds, changes nothing (`<` instead of

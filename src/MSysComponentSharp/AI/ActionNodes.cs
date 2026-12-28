@@ -37,6 +37,12 @@ public sealed partial class BasicNodes
             var name = n.S("MaskName"); return () => { uint mask = 0; foreach (var (at, bit) in parts) if (at.Bool) mask |= bit; (n.Actor as ActorBase)?.PushPauseMask(name.String, mask); n.Succeed(); };
         });
 
+        // ---- the logic of the map
+        Kinds.Add("ExecuteLogicSetBool", (c, d) => new LogicSetNode(c, d, (n, l) => l.Set(n.Name, n.B("Bool").Bool)));
+        Kinds.Add("ExecuteLogicSetContraryBool", (c, d) => new LogicSetNode(c, d, (n, l) => { bool v = n.B("Bool").Bool; l.Set(n.Name, v); l.Set(n.Contrary, !v); }));
+        Kinds.Add("ExecuteLogicSetS32", (c, d) => new LogicSetNode(c, d, (n, l) => l.Set(n.Name, n.I("S32").Int))); Kinds.Add("ExecuteLogicSetF32", (c, d) => new LogicSetNode(c, d, (n, l) => l.Set(n.Name, n.F("F32").Float)));
+        Kinds.Add("ExecuteLogicSetVoidPtr", (c, d) => new LogicSetNode(c, d, (n, l) => l.SetPointer(n.Name, n.P("VoidPtr").Pointer), (n, l) => l.SetPointer(n.Name, null)));
+
         // ---- blackboards. Which of the four it is: 0 that of the AI, 1 that of the actor, 2 that of its group, 3 that of its animations
         Setting("Bool", "Bool", AIType.Bool, BlackboardType.Bool, r => r.Bool); Setting("F32", "F32", AIType.Float, BlackboardType.F32, r => r.Float); Setting("S32", "S32", AIType.Int, BlackboardType.S32, r => r.Int);
         Setting("Vec3fToBlackBoard", "Vector", AIType.Vector3, BlackboardType.Vec3f, r => r.Vector); Setting("String", "String", AIType.String, BlackboardType.String, r => r.String); Setting("VoidPtr", "VoidPtr", AIType.Pointer, BlackboardType.Pointer, r => r.Pointer);

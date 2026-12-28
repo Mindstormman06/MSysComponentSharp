@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using MSysComponentSharp;
 using MSysComponentSharp.AI;
 using MSysComponentSharp.Blackboards;
 using MSysEngineSharp.Actors;
@@ -26,17 +27,36 @@ sealed class NodeCheck : IAINodeFactory
     private readonly List<string> _out = []; private readonly AIController _c; private readonly bool _nulls, _look, _game; private readonly AIFile[] _files; private readonly object?[] _links = new object?[4]; private readonly BasicNodes _real = new(); private readonly Someone _me;
     private readonly List<string>[] _last = [[], []]; private uint _row; private bool _odd;
 
-    private NodeCheck(uint seed, string kind, AIFile[] files, Func<Blackboard[]> boards)
+    private NodeCheck(uint seed, string kind, AIFile[] files, Func<Blackboard[]> boards, byte[]? definitions = null)
     {
         _files = files; _game = kind.EndsWith(".ainb"); _look = kind.Contains("Blackboard"); _nulls = seed % 4 == 0; _row = seed ^ 0x33333333; Vector3 home = Raw(), at = Raw(); var r = Enumerable.Range(0, 9).Select(_ => NextFloat()).ToArray();
         _row = seed ^ 0x22222222; var scale = Raw(); Next(8); var turn = Rotation();
         for (int k = 1; k < 3; k++) { var h = NextVector(); var p = NextVector(); _links[k] = new Someone($"actor{k}", Turned(Rotation(), p), Transform.Identity.At(h)); }
-        _links[3] = new Nowhere(); _row = seed; _odd = seed % 5 == 3; var b = boards(); _me = new("actor", Turned(r, at), Turned(turn, home)) { Blackboard = b[0], Group = b[1], Scale = scale };
+        _links[3] = new Nowhere(); _plugs = kind.Contains("Logic") && !kind.Contains("Logical") && !_game; if (_plugs) OpenPlugs(seed ^ 0x44444444, definitions!); _row = seed; _odd = seed % 5 == 3; var b = boards(); _me = new("actor", Turned(r, at), Turned(turn, home)) { Blackboard = b[0], Group = b[1], Scale = scale, Link = _link, HasBinder = _bound };
         _c = new(new() { Actor = _me, Files = files, Factory = this, SlotCount = 1 + (int)((seed >> 1) % 4), Random = new(seed), Report = t => { if (!t.EndsWith("compiled into the exe") && !t.EndsWith("the blackboard of the animations")) _out.Add("not built: " + t); } });
+    }
+
+    // ---- the actor's node in the logic of the map, made up
+    private static readonly string[] Plugs = ["", "a", "b", "k0", "Folder/Name.one.two", "Folder/Sub/Name.one.two"];
+    private readonly bool _plugs; private Action? _connect; private ActorLogicLink? _link; private bool _bound; private uint _plugRow; private readonly List<(AIType Type, AICell Cell)> _plugIn = [], _plugOut = [];
+    private void OpenPlugs(uint seed, byte[] definitions)
+    {
+        _row = seed; int how = Next(8); Dictionary<(uint, AIType), AICell> ins = [], outs = [];
+        foreach (string name in Plugs) foreach (var t in (AIType[])[AIType.Bool, AIType.Int, AIType.Float, AIType.String, AIType.Pointer]) for (int o = 0; o < 2; o++)
+        {
+            if (Next(3) == 0 || o == 1 && t == AIType.String) continue; var c = new AICell(t); (o == 1 ? _plugOut : _plugIn).Add((t, c)); (o == 1 ? outs : ins)[(MSysROMSharp.Hashing.Murmur3.Hash(name), t)] = c;
+        }
+        _link = new(); _link.Define(new LogicInputs(() => new(definitions)).Of(LogicInputs.NameOf("Work/Logic/NodeDefinition/Node/ActorLogicA.aidefn"))); _bound = how != 0; if (how < 2) _connect = () => { }; else _connect = () => _link.Connect((t, n) => ins.TryGetValue((n, t), out var c) ? new AIRef(c) : null, (t, n) => outs.GetValueOrDefault((n, t)), () => { foreach (var (t, c) in _plugOut) if (t == AIType.Pointer) c.Pointer = null; }); if (how > 2) _connect(); _plugRow = _row;
+    }
+    private void ChangePlugs()
+    {
+        uint row = _row; _row = _plugRow;
+        foreach (var (t, c) in _plugIn) c.Value = t switch { AIType.Int => Next(4) != 0 ? Next(6) - 1 : Next(200) - 100, AIType.Bool => Next(2) != 0, AIType.Float => NextFloat(), AIType.String => Plugs[Next(Plugs.Length)], _ => Next(3) is var p and not 0 ? p : null };
+        _plugRow = _row; _row = row;
     }
     private static Transform Turned(float[] r, Vector3 at) => new(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], at);
 
-    private sealed record Someone(string Name, Transform Transform, Transform HomeNow) : IAIActor, IBlackboardHolder { public Blackboard? Blackboard { get; init; } public Blackboard? Group { get; init; } public Vector3 Scale { get; init; } = Vector3.One; public override string ToString() => Name; }
+    private sealed record Someone(string Name, Transform Transform, Transform HomeNow) : IAIActor, IBlackboardHolder, ILogicHolder { public ActorLogicLink? Link { get; init; } public bool HasBinder { get; init; } public Blackboard? Blackboard { get; init; } public Blackboard? Group { get; init; } public Vector3 Scale { get; init; } = Vector3.One; public override string ToString() => Name; }
     private sealed class Nowhere { public override string ToString() => "actor3"; }
 
     // ---- the row of numbers
@@ -87,8 +107,8 @@ sealed class NodeCheck : IAINodeFactory
 
     // ---- the stand-ins
     public AIElement? CreateNode(AIContext context, AINode data) => data.Flags.HasFlag(AINodeFlags.ModuleCaller) ? CompiledAIModules.Contains(data.Name) ? new Node(this, context, data) : null : _game ? (Without.Contains(data.Name) ? null : _real.CreateNode(context, data)) is { } e and not StandInNode ? e : new Node(this, context, data) : data.Name is "Feeder" or "Child" or "After" ? new Node(this, context, data) : _real.CreateNode(context, data);
-    /// <summary>They cannot run in the exe by themselves: they want the clock or the process of the actor.</summary>
-    private static readonly HashSet<string> Without = ["QueryAvoidDuplicationRandomChoice", "QueryGenericIsSleepOrReady", "OneShotGenericDeleteThisActor", "OneShotGenericFarDeleteThisActor", "OneShotGenericResetThisActor", "OneShotGenericActorErasePauseMask", "OneShotGenericActorPushPauseMask", "QueryGenericGetCurrentSpStepRate"];
+    /// <summary>They cannot run in the exe by themselves: they want the clock, the process of the actor or the logic of the map, which cases of their own have.</summary>
+    private static readonly HashSet<string> Without = ["QueryLogicGetBool", "QueryLogicGetS32", "QueryLogicGetF32", "QueryLogicGetString", "QueryLogicGetVoidPtr", "ExecuteLogicSetBool", "ExecuteLogicSetContraryBool", "ExecuteLogicSetS32", "ExecuteLogicSetF32", "ExecuteLogicSetVoidPtr", "QueryActorHasActorLogicBinder", "QueryAvoidDuplicationRandomChoice", "QueryGenericIsSleepOrReady", "OneShotGenericDeleteThisActor", "OneShotGenericFarDeleteThisActor", "OneShotGenericResetThisActor", "OneShotGenericActorErasePauseMask", "OneShotGenericActorPushPauseMask", "QueryGenericGetCurrentSpStepRate"];
     public AIAttachmentElement CreateAttachment(AIContext context, AIAttachment data) => new Attached(this, context, data);
 
     private sealed class Node(NodeCheck by, AIContext context, AINode data) : AIElement(context, data)
@@ -137,6 +157,7 @@ sealed class NodeCheck : IAINodeFactory
         for (int j = 0; j < c.Slots.Count; j++) if (c.Slots[j] is { State: not AISlotState.Empty } s) _out.Add($"active 0.{j} {(s.Node is { } n ? $"0.{n.Data.Index}" : "-")} {(int)s.State}{(s.State is AISlotState.NextNow or AISlotState.NextFrame ? $" next {s.Next}" : "")}");
         var l = c.Elements.Where(e => e != null && (e.Flags & AIElementFlags.Entered) != 0).Select(e => $"{e!.Data.Index}:{(int)e.Result}{(e.Child != AIElement.NoChild ? $">{e.Child}" : "")}{(e.Skips != 0 ? $"!{e.Skips:x}" : "")}").ToArray(); if (l.Length > 0) _out.Add($"in 0 {string.Join(' ', l)}");
         if (c.Elements[0] is { Data.Outputs.Count: > 0 } x) _out.Add($"out 0 {string.Join(' ', Enumerable.Range(0, 6).SelectMany(t => x.Data.Outputs.Where(o => (int)o.Type == t).Select((o, k) => Text((AIType)t, new(x.OutputAt((AIType)t, k)), o.Class))))}");
+        if (_plugs) _out.Add("plugs " + string.Join(' ', _plugOut.Select(p => Text(p.Type, new(p.Cell), null))));
         if (!_look) return;
         _out.Add("board " + string.Join(' ', BoardOrder.SelectMany(t => Enumerable.Range(0, c.Blackboard.Count(t)).Select(k => t != AIType.Pointer ? Text(t, new(c.Blackboard[t, k]), null) : c.Blackboard[t, k].Pointer switch { null => "0", int v => v.ToString(), Someone or Nowhere => "p" + c.Blackboard[t, k].Pointer!.ToString()![^1], _ => "p" }))));
         for (int k = 0; k < 2; k++) { var now = BlackboardCheck.Dump(k == 0 ? _me.Blackboard! : _me.Group!); foreach (string b in now) if (!_last[k].Contains(b)) _out.Add((k == 0 ? "own " : "group ") + b); _last[k] = now; }
@@ -160,6 +181,11 @@ sealed class NodeCheck : IAINodeFactory
             case "command": _out.Add($"command {w[2]} {(_c.SetCommand(w[2], w[1] == "1") ? 1 : 0)}"); break;
             case "calc": float f = BitConverter.UInt32BitsToSingle(Convert.ToUInt32(w[1], 16)); _c.Calc(f, (float)(f / 30.0)); State(); break;
             case "leave": _c.LeaveAll(); _out.Add("left"); State(); break;
+            case "plugs": ChangePlugs(); break;
+            case "reset": _connect!(); break;
+            case "release": _link!.Release(); break;
+            case "message":
+                var m = line[8..].Split('|'); _out.Add("taken " + (_link!.OnMessage(Convert.ToUInt32(m[0], 16), m[1] == "none" ? null : new(MSysROMSharp.Hashing.Murmur3.Hash(m[1]), m[2] == "1", int.Parse(m[3]), BitConverter.UInt32BitsToSingle(Convert.ToUInt32(m[4], 16)), m[5], new(1, 2, int.Parse(m[6])))) ? 1 : 0)); break;
             case "sync": _me.Group!.Synchronize(); break;
         }
     }
@@ -184,7 +210,7 @@ sealed class NodeCheck : IAINodeFactory
             var w = head.Split('\t'); lines += body.Count; kinds.Add(w[2]); string? wrong = null; List<string> mine = [];
             if (only < 0 || cases == only)
             {
-                try { var c = new NodeCheck(uint.Parse(w[1]), w[2], [.. w[3].Split('|').Select(f => new AIFile(Convert.FromBase64String(f)))], Boards); mine = c._out; foreach (string b in body) if (b.StartsWith("> ")) { mine.Add(b); c.Do(b[2..]); } }
+                try { var c = new NodeCheck(uint.Parse(w[1]), w[2], [.. w[3].Split('|').Select(f => new AIFile(Convert.FromBase64String(f)))], Boards, w.Length > 4 ? Convert.FromBase64String(w[4]) : null); mine = c._out; foreach (string b in body) if (b.StartsWith("> ")) { mine.Add(b); c.Do(b[2..]); } }
                 catch (Exception e) { wrong = $"{e.GetType().Name}: {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"; }
                 int k = 0; while (k < body.Count && k < mine.Count && body[k] == mine[k]) k++;
                 if (k < body.Count || k < mine.Count) { string x = k < body.Count ? body[k] : "-", y = k < mine.Count ? mine[k] : "-"; wrong = $"case {cases} line {k}\n   exe  {Cut(x, y)}\n   here {Cut(y, x)}" + (wrong == null ? "" : "\n   " + wrong); }
