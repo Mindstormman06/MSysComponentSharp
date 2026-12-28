@@ -164,14 +164,19 @@ sealed class NodeCheck : IAINodeFactory
         }
     }
 
+    /// <summary>Reads the made-up blackboards at the head of a reference file, and makes them anew each time.</summary>
+    internal static Func<Blackboard[]> Boards(JsonElement head)
+    {
+        var layer = new BlackboardCheck.Layer(new Nothing()); var made = new ResourceSystem(layer); var cache = new GeneralFormatCache(); var sets = new List<(string[] Tables, string Info)>();
+        foreach (var s in head.EnumerateArray()) { foreach (var f in s[0].EnumerateObject()) layer.Files[f.Name] = f.Value.GetBytesFromBase64(); sets.Add(([.. s[1].EnumerateArray().Select(x => x.GetString()!)], s[2].GetString()!)); }
+        GeneralFormatDocument Load(string p) => made.LoadGeneralFormat(p, null, cache);
+        return () => sets.Select(s => ActorBlackboard.Make(s.Tables.Select(Load), (bool)Load(s.Info).MergedWithDefaults["IsSharedBlackboard"]!.Value!, _ => new BlackboardCheck.Counted(), default, null)).ToArray();
+    }
     public static int Run(string[] args)
     {
         if (args.Length == 1) return Run([args[0], Path.Combine(Folder(), "Nodes-1.2.1.txt.gz")]) | Run([args[0], Path.Combine(Folder(), "GameNodes-1.2.1.txt.gz")]);
         string file = args[1]; int only = args.Length > 3 ? int.Parse(args[2]) : -1;
-        using var g = new StreamReader(new GZipStream(File.OpenRead(file), CompressionMode.Decompress), Encoding.UTF8); var layer = new BlackboardCheck.Layer(new Nothing()); var made = new ResourceSystem(layer); var cache = new GeneralFormatCache(); var sets = new List<(string[] Tables, string Info)>();
-        foreach (var s in JsonDocument.Parse(g.ReadLine()!).RootElement.EnumerateArray()) { foreach (var f in s[0].EnumerateObject()) layer.Files[f.Name] = f.Value.GetBytesFromBase64(); sets.Add(([.. s[1].EnumerateArray().Select(x => x.GetString()!)], s[2].GetString()!)); }
-        GeneralFormatDocument Load(string p) => made.LoadGeneralFormat(p, null, cache);
-        Blackboard[] Boards() => sets.Select(s => ActorBlackboard.Make(s.Tables.Select(Load), (bool)Load(s.Info).MergedWithDefaults["IsSharedBlackboard"]!.Value!, _ => new BlackboardCheck.Counted(), default, null)).ToArray();
+        using var g = new StreamReader(new GZipStream(File.OpenRead(file), CompressionMode.Decompress), Encoding.UTF8); var Boards = NodeCheck.Boards(JsonDocument.Parse(g.ReadLine()!).RootElement);
         int cases = 0; long lines = 0; var bad = new SortedDictionary<string, List<string>>(StringComparer.Ordinal); var kinds = new HashSet<string>(); var body = new List<string>(); string? head = g.ReadLine();
         while (head != null)
         {
@@ -197,5 +202,5 @@ sealed class NodeCheck : IAINodeFactory
         public Stream? Open(string path) => null; public IEnumerable<string> Enumerate(string directory, string searchPattern = "*", bool recursive = false) => [];
     }
     private static string Cut(string a, string b) { int k = 0; while (k < a.Length && k < b.Length && a[k] == b[k]) k++; k = Math.Max(0, k - 60); return (k > 0 ? a[..Math.Min(30, k)] + " ... " : "") + a[k..Math.Min(a.Length, k + 160)]; }
-    private static string Folder([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
+    internal static string Folder([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 }

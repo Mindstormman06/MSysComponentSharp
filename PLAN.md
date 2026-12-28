@@ -34,10 +34,10 @@ The other 8,284 entries of the AI files: values of `.gdyml` files, of 255 classe
 - Names that lead into a structure (`TypedParam::getProp`), and the values that it converts: degrees to radians, and texts to their hash.
 - The components of the first step are not built yet, but their files are read, and that is all this needs. So there is no stand-in.
 
-### 3. AI and Logic (the AI component is done, the logic of maps is not)
+### 3. AI and Logic (done)
 
 - The AI component: makes the runner of MSysEngineSharp with the accessor of stages 1 and 2, and runs it in its places in the frame.
-- `ActorLogic`: its own node creator (0x71008c1918, 0x71027f05b4), with outputs that are held back until the component hands them out.
+- The logic of maps (`ActorLogic`): 22 kinds of nodes that the game has only there, and the blackboard that the actors of a group share. The runner for it and the binders to the actors are in MSysEngineSharp. All 6,631 groups with logic run.
 - The nodes that act on physics, animation and so on stay stand-ins. Nodes that only read and write blackboards can be built here.
 
 It needs both stages before it. After it, actors decide things by themselves for the first time.

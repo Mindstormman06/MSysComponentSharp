@@ -1,3 +1,5 @@
+using MSysROMSharp.Banc;
+using MSysEngineSharp.Modules;
 using MSysComponentSharp.GameParameters;
 using MSysEngineSharp.Actors;
 using MSysROMSharp;
@@ -32,8 +34,8 @@ public class ActorBlackboard(ActorBase actor, ActorComponent? data, BlackboardRe
 {
     /// <summary>+0x10. Null: the actor has no tables.</summary>
     public Blackboard? Values { get; private set; }
-    /// <summary>+0x30 of the PreActor: the one that the actors of an AI group share. Whoever makes the group sets it.</summary>
-    public Blackboard? Group { get; set; }
+    /// <summary>+0x30 of the AI group: the one that its actors share.</summary>
+    public Blackboard? Group => (Actor.PreActor?.AIGroup?.Shared as GroupBlackboard)?.Values;
 
     /// <summary>initialize (0x710246ec10) asks for the files, postInitialize (0x71008874f0) makes the blackboard of them. If a table is missing, there will be no actor.</summary>
     protected override bool Initialize(int? step)
@@ -105,4 +107,15 @@ public class BlackboardAccessor(Blackboard? blackboard, GameParameterFinder para
     {
         AIType.String => BlackboardType.String, AIType.Int => BlackboardType.S32, AIType.Float => BlackboardType.F32, AIType.Bool => BlackboardType.Bool, AIType.Vector3 => BlackboardType.Vec3f, _ => BlackboardType.Pointer,
     };
+}
+
+/// <summary>The blackboard of an AI group (the end of parseAIGroupBcett, 0x71007a0e38). Others can always write into it, whatever its file says, and the map gives it no values.</summary>
+public sealed class GroupBlackboard : IGroupShared
+{
+    public Blackboard Values { get; }
+    private GroupBlackboard(Blackboard values) => Values = values;
+    void IGroupShared.Synchronize() => Values.Synchronize();
+
+    internal static GroupBlackboard? Make(BancAIGroup group, BlackboardResources resources, StandIns standIns) => group.BlackboardInfo == null ? null :
+        new(new(group.BlackboardTables.Where(t => t.Document != null).Select(t => t.Document!), shared: true, name => { if (resources.CustomTypes.TryGetValue(name, out var make)) return make(); standIns.Report($"blackboard: values of the class {name}"); return null; }));
 }

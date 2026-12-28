@@ -18,5 +18,6 @@ public sealed class ComponentLibrary
         actors.RegisterComponent("Blackboard", (a, d) => new ActorBlackboard(a, d, Blackboards));
         actors.RegisterComponent("GameParameterTable", (a, d) => new GameParameterTable(a, d));
         actors.RegisterComponent("AI", (a, d) => new ActorAI(a, d, AI));
+        actors.LogicNodes = AI.Nodes; actors.MakeGroupShared = g => GroupBlackboard.Make(g, Blackboards, actors.System.StandIns);
     }
 }

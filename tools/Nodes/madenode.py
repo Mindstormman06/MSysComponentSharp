@@ -11,7 +11,7 @@ def hash32(b):
         if i + 4 <= n: h = (rot(h, 13) * 5 + 0xe6546b64) & M
     h ^= n; h ^= h >> 16; h = h * 0x85ebca6b & M; h ^= h >> 13; h = h * 0xc2b2ae35 & M; return h ^ h >> 16
 
-def made(r, kind, info):
+def made(r, kind, info, logic=False):
     """info: {'p': {'type name': {value or 'bound': count}}, 'i': {'type name': {class: count}}, 'o', 'c': {name: count}} from all files of the game."""
     text = bytearray(); at = {}; word = lambda *v: struct.pack('<%dI' % len(v), *[x & 0xffffffff for x in v])
     def s(t):
@@ -42,7 +42,7 @@ def made(r, kind, info):
     def feed(t, c): feeds[t].append(c); return len(feeds[t]) - 1
     needs_over = any(t == 5 and 'bb::OverwriteParam' in seen for t, _, seen in I); children = [c for c in info['c'] if r.random() < .93]
     if kind in ('SelectorStackNode', 'SelectorGenericLoopChildSwitcher'): children = ['c%d' % j for j in range(r.randrange(1, 5))]
-    attached = r.random() < .15; after = r.random() < .25; first_child = 2 + needs_over
+    attached = not logic and r.random() < .15; after = not logic and r.random() < .25; first_child = 2 + needs_over
     for t, name, seen in sorted(I, key=lambda x: x[0]):
         c = max(seen, key=seen.get) if t == 5 else ''; head = word(s(name)) + (word(s(c)) if t == 5 else b'')
         if c == 'bb::OverwriteParam': node, out = (2, 0) if r.random() < .9 else (-1, 0)
@@ -66,7 +66,10 @@ def made(r, kind, info):
         p = list(pcount); props[1] += word(s('OutputOnlyOnEnter'), 0) + word(0); b = [ocount[t] + len(feeds[t]) for t in range(6)]; outs[5] += word(s('OverwriteParam'), s('bb::OverwriteParam')); nodes.append([MAKE_OVER, 1, p, [0, 1, 0, 0, 0, 0], [0] * 6, [0] * 6, b, [0, 0, 0, 0, 0, 1], [], [], []])
     for c in children: nodes.append(['Child', 0, [0] * 6, [0] * 6, [0] * 6, [0] * 6, [0] * 6, [0] * 6, [], [], []])
     if after: nodes.append(['After', 4, [0] * 6, [0] * 6, [0] * 6, [0] * 6, [0] * 6, [0] * 6, [], [0], []])
-    commands = [('Root', 0)]; out = bytearray(0x74); h = [0] * 29
+    if logic:        # there all nodes run by themselves, and none asks another. The one that gives the values runs once in a step, or in each round
+        nodes[1][0] = r.choice(['Feeder', 'FeederInRounds'])
+        for x in nodes: x[1] = 1; x[10] = x[10] if logic == 'asks' and x is nodes[0] else []
+    commands = [] if logic else [('Root', 0)]; out = bytearray(0x74); h = [0] * 29
     for c, k in commands: out += word(s(c), 0, 0, 0, 0, k)
     at0 = len(out); out += bytes(0x3c * n); queries = b''
     for k, (name, flags, pf, pc, inf, inc, of, oc, child, go, q) in enumerate(nodes):
@@ -94,5 +97,5 @@ def made(r, kind, info):
     else: part(0x3c, b''); part(0x40, b'')
     part(0x4c, queries); a = len(out); part(0x30, word(a + 4) + word(0x80000001))
     part(0x28, word(0)); part(0x48, word(0, 0xffffffff)); part(0x5c, word(0)); part(0x68, word(1, 0, s('Group'), s('State')) if r.random() < .1 else word(0)); part(0x6c, word(0)); part(0x70, word(0)); part(0x50, b''); part(0x54, b'')
-    h[0], h[1], h[2], h[3], h[4], h[0x18 // 4], h[0x60 // 4] = 0x20424941, 0x407, s('Made.root'), len(commands), n, int(attached), s('AI'); h[9] = len(out); struct.pack_into('<29i', out, 0, *h)
+    h[0], h[1], h[2], h[3], h[4], h[0x18 // 4], h[0x60 // 4] = 0x20424941, 0x407, s('Made.root'), len(commands), n, int(attached), s('Logic' if logic else 'AI'); h[9] = len(out); struct.pack_into('<29i', out, 0, *h)
     h2 = sum(1 for x in nodes if x[1] & 1); struct.pack_into('<i', out, 0x14, h2); return bytes(out + text)

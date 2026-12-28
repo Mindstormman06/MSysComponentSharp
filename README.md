@@ -167,6 +167,8 @@ Two rounds of mistakes were planted. In the first, the small recordings in the f
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --blackboard <romfs>
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --parameters <romfs>
 dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --nodes
+dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --logic <romfs>
+dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --maplogic <romfs>
 ```
 
 The recordings hold data of the game, so this folder is not for the public. `blackboardreference.py`, `parameterreference.py`, `nodereference.py` and `gamenodes.py` in `tools` say how to make them again.

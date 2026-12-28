@@ -10,7 +10,7 @@ namespace MSysComponentSharp.AI;
 public sealed partial class BasicNodes : IAINodeFactory
 {
     private static readonly Dictionary<string, Func<AIContext, AINode, AIElement>> Kinds = [];
-    static BasicNodes() { AddMath(); AddValues(); AddActions(); AddSelectors(); }
+    static BasicNodes() { AddMath(); AddValues(); AddActions(); AddSelectors(); AddLogic(); }
 
     /// <summary>The names of the classes that are here.</summary>
     public static IReadOnlyCollection<string> Names => Kinds.Keys;

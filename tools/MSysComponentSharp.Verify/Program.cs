@@ -8,9 +8,16 @@
 //        MSysComponentSharp.Verify --nodes [Nodes-1.2.1.txt.gz] [case out]           the nodes of AIs in made-up files (tools/Nodes/nodereference.py) and in files of the game (gamenodes.py); exit code 1 if one differs
 //        MSysComponentSharp.Verify --nodekinds <file>                               writes the names of the nodes that the library has, for tools/Nodes/nodereference.py
 
+//        MSysComponentSharp.Verify --logic <romfs> [Logic-1.2.1.txt.gz] [case out]    the logic of maps (tools/Nodes/logicreference.py), in files of the game and in made-up ones; exit code 1 if one differs
+//        MSysComponentSharp.Verify --maplogic <romfs>                               makes the logic of all groups in the maps with the nodes of this library and lets it run
+//        MSysComponentSharp.Verify --logickinds <romfs> <kinds.txt> <tags.json>       writes the names of the logic nodes that the library has, and the tags of all, for tools/Nodes/logicreference.py
+
 if (args.Length > 0 && args[0] == "--nodes") return NodeCheck.Run(args);
 if (args.Length > 1 && args[0] == "--nodekinds") { File.WriteAllLines(args[1], MSysComponentSharp.AI.BasicNodes.Names.Order(StringComparer.Ordinal)); return 0; }
+if (args.Length > 3 && args[0] == "--logickinds") return LogicCheck.WriteKinds(args);
+if (args.Length > 1 && args[0] == "--logic") return LogicCheck.Run(args[1..]);
 if (args.Length > 1 && args[0] == "--blackboard") return BlackboardCheck.Run(args);
+if (args.Length > 1 && args[0] == "--maplogic") return MapLogicCheck.Run(args);
 if (args.Length > 1 && args[0] == "--romactors") return RomActorCheck.Run(args);
 if (args.Length > 2 && args[0] == "--sets") return BlackboardCheck.WriteSets(args);
 if (args.Length > 1 && args[0] == "--parameters") return ParameterCheck.Run(args);
