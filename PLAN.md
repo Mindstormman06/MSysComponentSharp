@@ -1,0 +1,64 @@
+# MSysComponentSharp: plan
+
+`MSysComponentSharp` is a working name. Stage 1 is built and checked; see [README.md](README.md). Addresses are for the TotK 1.2.1 exe, base 0x7100000000.
+
+## What it is
+
+The parts that actors are made of (`engine::component::`, `game::component::`), as far as they need no physics, animation, drawing or sound. [MSysEngineSharp](../MSysEngineSharp) makes the actors and calls their components, but
+has stand-ins for most of them. This library puts real ones in their place, one by one. Files are read by [MSysROMSharp](../MSysROMSharp).
+
+## Rules
+
+1. Every behaviour comes from the exe. Nothing is guessed, and there are no options the game lacks.
+2. Something the exe does that is not built yet is a named stand-in. It is listed in the README, and the library reports it when it is used.
+3. A component goes in through `ActorMgr.RegisterComponent`. What the engine asks of it are the methods it has there already. Where one is missing, it is added there.
+4. Each stage is compared with recordings of the exe's own code before the next one starts, on the files of the game and on made-up ones. Then mistakes are planted to see whether the comparison notices them.
+
+## Stages
+
+### 1. The blackboard (done)
+
+The values of an actor by name. It comes first because the others read and write it: AI, events, maps and other components.
+
+- Made from the tables of all components of the actor, then the values of the map, then those of whoever asked for the actor.
+- Reading and writing by name and by hash, with the counters of changes and the rules for instance parameters. Going back to the start values.
+- Shared blackboards: what other actors write waits until the end of the frame.
+- What the entries of an AI look at. The AI files have 21,391 entries, and 11,335 of them take their value from outside. For 3,051 that is the blackboard.
+
+### 2. Game parameters
+
+The other 8,284 entries of the AI files: values of `.gdyml` files, of 255 classes. Without them most AIs run with the numbers of their own files, so this is the largest gap that is left.
+
+- The `GameParameterTable` component: which parameters an actor has, and finding one by the hash of its class.
+- The order in which `getGameParameter` (0x710093c19c) looks: what the actor wears or holds (0x7100b73ea0), its own table, what the AI component has loaded, and the defaults of the class.
+- Names with a `/` lead into a structure (`TypedParam::getProp`).
+- What is worn or held needs components of later stages. Until then that step finds nothing, and is a named stand-in.
+
+### 3. AI and Logic
+
+- The AI component: makes the runner of MSysEngineSharp with the accessor of stages 1 and 2, and runs it in its places in the frame.
+- `ActorLogic`: its own node creator (0x71008c1918, 0x71027f05b4), with outputs that are held back until the component hands them out.
+- The nodes that act on physics, animation and so on stay stand-ins. Nodes that only read and write blackboards can be built here.
+
+It needs both stages before it. After it, actors decide things by themselves for the first time.
+
+### 4. Level of detail
+
+The LOD component's own calculation (0x7100dde8e0, 0x7100d39708): how far away an actor counts as simple, and in which frames its jobs run then. What the actor makes of it is in MSysEngineSharp already. It needs nothing of stages 2
+and 3, so the two can change places.
+
+### 5. Areas that cull
+
+Which actors an area hides. It needs the shapes of areas, not the physics itself. First to find out: how much of it asks the physics.
+
+### 6. Requests of events
+
+How the event manager ranks the requests of actors for an event, and what becomes of those that lose. It needs the actor's side of events, which reads the blackboard.
+
+### 7. Signboards
+
+`CraftSignboardMgrComponent`: which signboards and their people are there. Nothing else in this plan waits for it, so it comes last.
+
+## Not here
+
+Physics, animation, models, effects, sound, the camera and the player's own movement. Each is a library of its own, and registers its components the same way.
