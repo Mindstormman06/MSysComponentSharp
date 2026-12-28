@@ -1,9 +1,11 @@
 using MSysComponentSharp.AI;
 using MSysComponentSharp.Blackboards;
+using MSysComponentSharp.Culling;
 using MSysComponentSharp.GameParameters;
 using MSysComponentSharp.LevelOfDetail;
 using MSysEngineSharp.Actors;
 using MSysEngineSharp.Modules;
+using MSysEngineSharp.Scenes;
 
 namespace MSysComponentSharp;
 
@@ -14,6 +16,9 @@ public sealed class ComponentLibrary
     public AIResources AI { get; } = new();
     /// <summary>The defaults of the inputs that actors have in the logic of maps.</summary>
     public LogicInputs LogicInputs { get; }
+
+    /// <summary>What is hidden by its area or by the place that the player is in. What it asks of the player and of events is set in it.</summary>
+    public ActorCulling Culling { get; }
 
     /// <summary>Puts the modules of this library in place. Call this before the modules are made.</summary>
     public static void Register(ModuleMgr modules) => LodModule.Register(modules);
@@ -27,6 +32,11 @@ public sealed class ComponentLibrary
         if (actors.System.Modules[LODModuleBase.Slot].Module is LodModule lod) lod.Actors = actors;
         actors.RegisterComponent("LOD", (a, d) => new ActorLod(a, d));
         actors.RegisterComponent("AI", (a, d) => new ActorAI(a, d, AI));
+        Culling = new(actors);
+        if (actors.System.Modules[SceneModule.Slot].Module is SceneModule scenes)
+        {
+            scenes.ComponentFactories["AreaCullingMgr"] = (s, i, p) => new AreaCullingComponent(s, i, p, actors, Culling); scenes.ComponentFactories["SystemCullingMgr"] = (s, i, p) => new SystemCullingComponent(s, i, p, Culling);
+        }
         actors.LogicNodes = AI.Nodes; actors.MakeGroupShared = g => GroupBlackboard.Make(g, Blackboards, actors.System.StandIns);
     }
 }

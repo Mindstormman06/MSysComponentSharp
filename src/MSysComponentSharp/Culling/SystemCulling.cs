@@ -15,8 +15,8 @@ public enum PlaceCullingBits : uint
     NotInCylinder = 1 << 2,
     /// <summary>What is in the box is not there.</summary>
     NotInBox = 1 << 3,
-    /// <summary>Asked by the map (<c>MapWorld</c>).</summary>
-    Bit4 = 1 << 4,
+    /// <summary>The map does not show the sky islands (<c>MapWorld</c>).</summary>
+    HidesSkies = 1 << 4,
     NoTerrain = 1 << 5, NoForest = 1 << 6,
     /// <summary>+0xdc of the module of the forests.</summary>
     NoForestDC = 1 << 7,
@@ -31,12 +31,12 @@ public enum PlaceCullingBits : uint
     /// <summary>What is lower than <see cref="SystemCulling.Low"/> and has a smaller Z than <see cref="SystemCulling.Edge"/> is not there.</summary>
     NotBelowBehind = 1 << 15,
     /// <summary>The caves do not hide what is outside of them: <see cref="AreaCulling.IsCaveOff"/>.</summary>
-    NoCaves = 1 << 16, NoSky = 1 << 17, FarModelsAlways = 1 << 18, NoCaves138B = 1 << 19, Swarm5 = 1 << 20, NoGrass = 1 << 21, Bit22 = 1 << 22,
+    NoCaves = 1 << 16, NoSky = 1 << 17, NoCloth = 1 << 18, NoCaves138B = 1 << 19, Swarm5 = 1 << 20, NoGrass = 1 << 21, Bit22 = 1 << 22,
     /// <summary>Nine actors of the maps are not there.</summary>
     HidesList1 = 1 << 23,
     /// <summary>Five actors of the maps are not there.</summary>
     HidesList2 = 1 << 24,
-    Graphics25 = 1 << 25, HalfFarModels = 1 << 26, Graphics27 = 1 << 27,
+    Graphics25 = 1 << 25, HalfDetail = 1 << 26, Graphics27 = 1 << 27,
 }
 
 /// <summary>+0x18 of the SystemCullingMgr.</summary>
@@ -52,7 +52,7 @@ public enum SystemCullingState : ushort
     SwarmsHiddenByOrder = 1 << 8,
     /// <summary>The player is deep in a cave.</summary>
     DeepInCave = 1 << 9,
-    /// <summary>All swarms are hidden but the two that always are.</summary>
+    /// <summary>The two swarms are hidden that <see cref="ActorCulling.HidesSwarm"/> knows, whatever else counts.</summary>
     Swarm5 = 1 << 10,
     Bit11 = 1 << 11,
 }
@@ -97,7 +97,7 @@ public sealed class SystemCullingOrders
     /// <summary>Bit 2 of +0x940 of the WorldMgr; the ChallengeFollowerMgr is told the opposite.</summary>
     public bool HidesSky { get; internal set; }
     /// <summary>+0x8c, +0x90 and +0x94 of the module of the detail.</summary>
-    public (int A, int B, float Scale) FarModels { get; internal set; } = (-1, 6, 1);
+    public (int ClothCount, int ClothTurns, float NearScale) Detail { get; internal set; } = (-1, 6, 1);
     /// <summary>Bit 25 of +0xca4 of what the graphics have at +0x128.</summary>
     public bool Graphics25 { get; internal set; }
     /// <summary>Bit 16 of +0x49d0 of the graphics. Only changes when <see cref="SystemCullingState.Graphics27"/> does.</summary>
@@ -306,7 +306,7 @@ public sealed class SystemCulling
         o.StopsAutoPlacement = Is(PlaceCullingBits.NoAutoPlacement) || five; o.ClearsAutoPlacement = Is(PlaceCullingBits.NoAutoPlacementNow) && (o.AutoPlacement4A & 1) == 0; bool now = Is(PlaceCullingBits.NoAutoPlacementNow);
         if (swarms != null) o.AutoPlacement4A = IsOff ? now ? 1 : 0 : (now || swarms.Value >= 5 ? 1 : 0) | (swarms.Value >= 10 ? 2 : 0);
         Put(SystemCullingState.Swarm5, five); if (IsOff) Put(SystemCullingState.SwarmsHidden, false); else if (swarms != null) Put(SystemCullingState.SwarmsHidden, swarms.IsHidden || HidesSwarms || On(SystemCullingState.SwarmsHiddenByOrder));
-        o.HidesSky = Is(PlaceCullingBits.NoSky) && eventName is not ("DmT_GE_StoneMind" or "Dm_GE_0026"); o.FarModels = (Is(PlaceCullingBits.FarModelsAlways) ? 0 : -1, Is(PlaceCullingBits.FarModelsAlways) ? 0 : 6, Is(PlaceCullingBits.HalfFarModels) ? 0.5f : 1);
+        o.HidesSky = Is(PlaceCullingBits.NoSky) && eventName is not ("DmT_GE_StoneMind" or "Dm_GE_0026"); o.Detail = (Is(PlaceCullingBits.NoCloth) ? 0 : -1, Is(PlaceCullingBits.NoCloth) ? 0 : 6, Is(PlaceCullingBits.HalfDetail) ? 0.5f : 1);
         o.Graphics25 = Is(PlaceCullingBits.Graphics25); if (Is(PlaceCullingBits.Graphics27) != On(SystemCullingState.Graphics27)) { o.Graphics27 = !Is(PlaceCullingBits.Graphics27); Put(SystemCullingState.Graphics27, Is(PlaceCullingBits.Graphics27)); }
         Seen = _now; return told;
     }

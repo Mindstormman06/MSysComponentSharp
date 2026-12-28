@@ -5,6 +5,8 @@ using MSysROMSharp.Byml;
 using MSysROMSharp.FileSystem;
 using MSysROMSharp.Hashing;
 using MSysComponentSharp.Culling;
+using MSysComponentSharp.LevelOfDetail;
+using MSysEngineSharp.Game.Actors;
 using MSysEngineSharp.Actors;
 
 /// <summary>What is hidden, against what the exe itself said (tools/Culling/cullreference.py).</summary>
@@ -16,7 +18,7 @@ static class CullCheck
         using var reader = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress));
         for (string? line; (line = reader.ReadLine()) != null; cases++)
         {
-            using var doc = JsonDocument.Parse(line); var root = doc.RootElement; var exe = root.GetProperty("out").EnumerateArray().Select(e => e.GetString()!).ToArray(); List<(string, string)> mine = root.TryGetProperty("system", out var system) ? Places(system) : Areas(root.GetProperty("c")); answers += exe.Length;
+            using var doc = JsonDocument.Parse(line); var root = doc.RootElement; var exe = root.GetProperty("out").EnumerateArray().Select(e => e.GetString()!).ToArray(); List<(string, string)> mine = root.TryGetProperty("system", out var system) ? Places(system) : root.TryGetProperty("actors", out _) ? Actors(root.GetProperty("c")) : Areas(root.GetProperty("c")); answers += exe.Length;
             int at = 0; while (at < exe.Length && at < mine.Count && mine[at].Item2 == exe[at]) at++; if (at == exe.Length && at == mine.Count) continue;
             wrong++; string kind = at < mine.Count ? mine[at].Item1 : "length"; kinds[kind] = kinds.GetValueOrDefault(kind) + 1; if (shown++ < 6) Console.WriteLine($"  case {cases}, answer {at} ({kind}):\n    exe  {Cut(exe.ElementAtOrDefault(at))}\n    mine {Cut(mine.ElementAtOrDefault(at).Item2)}");
         }
@@ -32,6 +34,19 @@ static class CullCheck
     sealed class Query : ICaveQuery { public int State { get; set; } public int After; public CavePlace Result { get; set; } public void Submit(Vector3 at, Vector3 up) => State = After; }
     sealed class Info(CavePlace? place) : ICavePlaces { public CavePlace? GetCavePlace() => place; }
 
+    static void Load(AreaCulling a, JsonElement f, List<(string, string)> r)
+    {
+        foreach (var x in f.GetProperty("load").EnumerateArray())
+        {
+            var d = x.GetProperty("dynamic"); Vector3? M(string n) => d.TryGetProperty(n, out var m) ? V(m) : null; bool on = d.TryGetProperty("IsConnectNeighborArea", out var q) && q.GetInt32() != 0; int map = x.GetProperty("map").GetInt32(), bits = x.GetProperty("bits").GetInt32();
+            if (!a.Load(T(x.GetProperty("transform")), V(x.GetProperty("scale")), M("MarginPositive"), M("MarginNegative"), on, x.GetProperty("hash").GetUInt64(), map, x.GetProperty("flag").GetUInt32(), (PreActorJudge)bits)) { r.Add(("load", "full")); continue; }
+            var (p, o) = a.Last(map); string S(AreaShape s) => Hex([.. L(s.Matrix.A), .. L(s.Matrix.B), .. L(s.Matrix.C), .. L(s.Matrix.D), .. L(s.Center).Take(3), s.Radius, s.RadiusSquared]); r.Add(("load", $"{S(p)} | {S(o)} {(on ? 1 : 0) | bits << 1}"));
+        }
+    }
+    static void Enter(AreaCulling a, JsonElement f)
+    {
+        var g = f.GetProperty("cave"); a.Player = None(f.GetProperty("player")) ? null : V(f.GetProperty("player")); a.Cave = Id(g); a.CaveRate = F(g[2]); a.CaveDistance = F(g[3]); a.HasCave = g[4].GetInt32() != 0; int b = g[5].GetInt32(); a.IsCaveOff = (b & 1) != 0;
+    }
     static List<(string, string)> Areas(JsonElement c)
     {
         var a = new AreaCulling(c.GetProperty("maps").GetInt32()); List<(string, string)> r = []; Dictionary<(uint, bool), bool> flags = [];
@@ -40,14 +55,9 @@ static class CullCheck
         foreach (var f in c.GetProperty("frames").EnumerateArray())
         {
             foreach (var k in f.GetProperty("unload").EnumerateArray()) a.Unload(k.GetInt32());
-            foreach (var x in f.GetProperty("load").EnumerateArray())
-            {
-                var d = x.GetProperty("dynamic"); Vector3? M(string n) => d.TryGetProperty(n, out var m) ? V(m) : null; bool on = d.TryGetProperty("IsConnectNeighborArea", out var q) && q.GetInt32() != 0; int map = x.GetProperty("map").GetInt32(), bits = x.GetProperty("bits").GetInt32();
-                if (!a.Load(T(x.GetProperty("transform")), V(x.GetProperty("scale")), M("MarginPositive"), M("MarginNegative"), on, x.GetProperty("hash").GetUInt64(), map, x.GetProperty("flag").GetUInt32(), (PreActorJudge)bits)) { r.Add(("load", "full")); continue; }
-                var (p, o) = a.Last(map); string S(AreaShape s) => Hex([.. L(s.Matrix.A), .. L(s.Matrix.B), .. L(s.Matrix.C), .. L(s.Matrix.D), .. L(s.Center).Take(3), s.Radius, s.RadiusSquared]); r.Add(("load", $"{S(p)} | {S(o)} {(on ? 1 : 0) | bits << 1}"));
-            }
+            Load(a, f, r);
             foreach (var e in f.GetProperty("flags").EnumerateArray()) flags[(e[0].GetUInt32(), e[1].GetInt32() != 0)] = e[2].GetInt32() != 0;
-            var g = f.GetProperty("cave"); a.Player = None(f.GetProperty("player")) ? null : V(f.GetProperty("player")); a.Cave = Id(g); a.CaveRate = F(g[2]); a.CaveDistance = F(g[3]); a.HasCave = g[4].GetInt32() != 0; int b = g[5].GetInt32(); a.IsCaveOff = (b & 1) != 0;
+            Enter(a, f);
             a.Update((h, exp) => flags.TryGetValue((h, exp), out bool v) ? v : null); r.Add(("update", a.State()));
             foreach (var p in f.GetProperty("ask").EnumerateArray()) r.Add(("status", a.GetStatus(V(p)).ToString()));
             foreach (var e in f.GetProperty("places").EnumerateArray())
@@ -56,6 +66,39 @@ static class CullCheck
                 if (p.Query is Query q) { var y = d.GetProperty("bytes"); q.State = d.GetProperty("state").GetInt32(); q.After = d.GetProperty("after").GetInt32(); q.Result = None(y[0]) ? new(id, 0, y[1].GetInt32()) : new(id, y[0].GetInt32(), 0); }
                 a.UpdatePlace(p, V(d.GetProperty("at")), Vector3.UnitY, info, d.GetProperty("kind").GetInt32() == 5); bool hidden = a.IsHidden(p);
                 r.Add(("place", $"{p.Area:x} {(float.IsNaN(p.Position.X) ? "nan" : Hex(p.Position.X, p.Position.Y, p.Position.Z))} {p.Changes} {(int)p.Flags} {(hidden ? 10 : 1):00}"));
+            }
+        }
+        return r;
+    }
+
+    sealed class Made(JsonElement a) : ICulledActor
+    {
+        public JsonElement Now; public readonly List<string> Said = []; private readonly bool _lod = a.GetProperty("lod").GetBoolean(), _brain = a.GetProperty("brain").GetBoolean(), _holder = a.GetProperty("holder").GetBoolean(); private LodGameFlags _flags;
+        int I(string n) => Now.GetProperty(n).GetInt32(); Vector3? P(string n) => None(Now.GetProperty(n)) ? null : V(Now.GetProperty(n));
+        public void Begin(JsonElement now)
+        {
+            Now = now; Said.Clear(); _flags = (LodGameFlags)now.GetProperty("lod").GetUInt32();
+            if (Place.Query is Query q) { var y = now.GetProperty("bytes"); q.State = I("state"); q.After = I("after"); q.Result = new(Id(now.GetProperty("cave")), y[0].GetInt32(), 0); }
+        }
+        uint ICulledActor.Id => a.GetProperty("id").GetUInt32(); public Vector3 Position => V(Now.GetProperty("at")); public Vector3 Up => Vector3.UnitY; public bool IsFromCave => a.GetProperty("kind").GetInt32() == 5; public uint PauseMask => Now.GetProperty("mask").GetUInt32();
+        public CulledPlace Place { get; } = new() { Flags = (CulledPlaceFlags)a.GetProperty("flags").GetInt32(), Query = a.GetProperty("query").GetBoolean() ? new Query() : null };
+        public ICavePlaces? Cave { get { if (None(Now.GetProperty("info"))) return null; var c = Now.GetProperty("cave"); return new Info(I("info") != 0 ? new CavePlace(CullCheck.Id(c), F(c[2]), F(c[3])) : null); } }
+        public Vector3? PausedAt => P("was"); public Vector3? UnboundPosition => P("body"); public bool IgnoresAreas => _brain && I("mark") >= 0x80; public bool IsBattlePresentation => I("fight") != 0; public bool IsHeldByNone => _holder && I("holds") != 0 && I("parent") == 0;
+        public LodGameFlags? Lod { get => _lod ? _flags : null; set { if (_lod && value is { } v) _flags = v; } } public bool PausesForArea => _lod && (I("skips") & (int)LodSkips.Area) != 0;
+        public void Pause() => Said.Add("pauses 1"); public void EndPause() => Said.Add("goes on 2");
+    }
+    static List<(string, string)> Actors(JsonElement c)
+    {
+        var a = new AreaCulling(c.GetProperty("maps").GetInt32()); List<(string, string)> r = []; foreach (var e in c.GetProperty("caves").EnumerateArray()) a.AddCave(Id(e), F(e[2])); var made = c.GetProperty("actors").EnumerateArray().Select(e => new Made(e)).ToArray();
+        foreach (var f in c.GetProperty("frames").EnumerateArray())
+        {
+            Load(a, f, r); Enter(a, f); a.RunsInEvents = (f.GetProperty("cave")[5].GetInt32() & 2) != 0; a.StopsInEvents = (f.GetProperty("cave")[5].GetInt32() & 4) != 0; a.Update((_, _) => null); r.Add(("update", a.State()));
+            foreach (var e in f.GetProperty("actors").EnumerateArray())
+            {
+                var m = made[e[0].GetInt32()]; var d = e[1]; m.Begin(d);
+                // GameActor asks no further for these: a tag, a flag, one of the pouch
+                if (d.GetProperty("off").GetInt32() == 0) a.Calc(m, (AreaCullingMoment)d.GetProperty("how").GetInt32(), d.GetProperty("frame").GetUInt32(), d.GetProperty("event").GetInt32() != 0 && d.GetProperty("runs").GetInt32() != 0);
+                var p = m.Place; r.Add(("actor", $"{p.Area:x} {(float.IsNaN(p.Position.X) ? "nan" : Hex(p.Position.X, p.Position.Y, p.Position.Z))} {p.Changes} {(int)p.Flags} {(m.Lod is { } l ? ((uint)l).ToString("x") : "-")} {string.Join(", ", m.Said)}"));
             }
         }
         return r;
@@ -81,7 +124,7 @@ static class CullCheck
             var g = f.GetProperty("cave"); var areas = new AreaCulling(1) { Player = None(f.GetProperty("player")) ? null : V(f.GetProperty("player")), Cave = new(5, 6), CaveRate = F(g[0]), CaveDistance = F(g[1]), HasCave = g[2].GetInt32() != 0, IsCaveOff = g[3].GetInt32() != 0 }; if (!None(g[4])) areas.AddCave(new(5, 6), F(g[4]));
             var told = s.Update(story, areas, swarms, f.GetProperty("event").GetString()!); var o = s.Orders;
             r.Add(("update", $"{(int)s.State:x} {swarms.Mode} | {I(o.ShowsTerrain)}{I(o.ShowsTerrain)}{I(o.Caves138B)}{I(o.Caves138B)} {I(o.ShowsForest)}{I(o.ForestDC)} {I(o.StopsGrass)} {I(o.Physics1028)} | {I(o.StopsAutoPlacement)} {o.AutoPlacement4A} {string.Join(' ', new[] { told is { } t ? $"actor {I(!t)}" : null, o.ClearsAutoPlacement ? "clear" : null }.Where(x => x != null))}" +
-                $" | {I(o.HidesSky)}{I(!o.HidesSky)} | {o.FarModels.A} {o.FarModels.B} {Hex(o.FarModels.Scale)} | {I(o.Graphics25)} {I(o.Graphics27)} | {s.Seen}"));
+                $" | {I(o.HidesSky)}{I(!o.HidesSky)} | {o.Detail.ClothCount} {o.Detail.ClothTurns} {Hex(o.Detail.NearScale)} | {I(o.Graphics25)} {I(o.Graphics27)} | {s.Seen}"));
         }
         return r;
     }

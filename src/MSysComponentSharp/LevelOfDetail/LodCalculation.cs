@@ -358,8 +358,8 @@ public sealed partial class LodCalculation
     // 0x71007850c8: what hangs on another one calculates if that one does
     private static void Follow(LodState s, LodSkips own)
     {
-        const LodSkips calc = LodSkips.Calc | LodSkips.Physics; if (s.Parent is not { } p) { Clear(s, LodTurn.Calc); s.Skips &= ~(calc | LodSkips.Simple1 | LodSkips.Simple2 | LodSkips.Bit3); return; }
-        bool apart = Is(p, LeftOutInEvent) || Is(s, FollowsParent) && Is(p, IsRidden); var mask = apart ? LodSkips.Bit3 : LodSkips.Bit3 | LodSkips.Simple1 | LodSkips.Simple2; Clear(s, LodTurn.Calc); s.Skips &= ~calc;
+        const LodSkips calc = LodSkips.Calc | LodSkips.Physics; if (s.Parent is not { } p) { Clear(s, LodTurn.Calc); s.Skips &= ~(calc | LodSkips.Simple1 | LodSkips.Simple2 | LodSkips.Area); return; }
+        bool apart = Is(p, LeftOutInEvent) || Is(s, FollowsParent) && Is(p, IsRidden); var mask = apart ? LodSkips.Area : LodSkips.Area | LodSkips.Simple1 | LodSkips.Simple2; Clear(s, LodTurn.Calc); s.Skips &= ~calc;
         if (!apart || s.IsFreeNow) { if ((p.Skips & LodSkips.Calc) != 0) s.Skips |= calc; s.HadTurn |= (byte)(p.HadTurn & 2); s.WaitsForTurn |= (byte)(p.WaitsForTurn & 2); }
         s.Skips = s.Skips & ~(mask & ~own) | p.Skips & mask & ~own; s.Skips &= ~(mask & own & ~p.Skips);
     }

@@ -21,7 +21,7 @@ public sealed partial class LodCalculation
     /// <summary>isCalcLOD (0x710276f998).</summary>
     private static bool IsLookedAt(LodState s)
     {
-        var f = s.GameFlags; bool stops = (f & LodGameFlags.Bit12) != 0 && ((f & (LodGameFlags.IgnoresAreaCulling | LodGameFlags.Bit10)) != 0 || (s.Flags & CalcsNow) == 0 || s.Demand == 0x4000);
+        var f = s.GameFlags; bool stops = (f & LodGameFlags.IsInHiddenArea) != 0 && ((f & (LodGameFlags.IgnoresAreaCulling | LodGameFlags.StopsInHiddenArea)) != 0 || (s.Flags & CalcsNow) == 0 || s.Demand == 0x4000);
         s.GameFlags = stops ? f | LodGameFlags.Bit13 : f & ~LodGameFlags.Bit13; return (f & LodGameFlags.AlwaysJudged) != 0 || s.IsCalculating;
     }
 
@@ -35,7 +35,7 @@ public sealed partial class LodCalculation
         return (why & 0xffffff9f) != 0 || (why & 0x60) == 0 && (s.Flags & Needed) == 0 ? Always(s) : GetSkipsWhenFree(s);
     }
     private LodSkips Always(LodState s)
-        => (IsCrowded && (s.Flags & ClothCalcsNow) == 0 && (s.Parent == null || (s.Parent.GameFlags & LodGameFlags.Has117) == 0) ? (LodSkips)0x1a0 : 0) | ((s.GameFlags & LodGameFlags.Bit13) != 0 ? LodSkips.Bit3 : 0);
+        => (IsCrowded && (s.Flags & ClothCalcsNow) == 0 && (s.Parent == null || (s.Parent.GameFlags & LodGameFlags.Has117) == 0) ? (LodSkips)0x1a0 : 0) | ((s.GameFlags & LodGameFlags.Bit13) != 0 ? LodSkips.Area : 0);
 
     /// <summary>getSkipFlagsForceSkip (0x710276fa1c).</summary>
     private LodSkips GetSkipsWhenFree(LodState s)
@@ -45,7 +45,7 @@ public sealed partial class LodCalculation
             simple = s.SimpleMode switch
             {
                 1 => true, 2 => false,
-                _ => !Has(LodGameFlags.Bit2) && (Has(LodGameFlags.SimpleInFront | LodGameFlags.Bit15) || s.Class != 1 && (!Has(LodGameFlags.IsEnemy) || s.Area < 4 || s.View != 3))
+                _ => !Has(LodGameFlags.IgnoresAreas) && (Has(LodGameFlags.SimpleInFront | LodGameFlags.Bit15) || s.Class != 1 && (!Has(LodGameFlags.IsEnemy) || s.Area < 4 || s.View != 3))
                     && ((s.Flags & IsCharacter) == 0 ? (s.Flags & (BodyMoves | OwnConst)) != BodyMoves : (s.Flags & CharacterMoves) == 0),
             };
         var r = LodSkips.MaySimple;

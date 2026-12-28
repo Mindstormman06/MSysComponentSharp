@@ -13,8 +13,10 @@
 //        MSysComponentSharp.Verify --logickinds <romfs> <kinds.txt> <tags.json>       writes the names of the logic nodes that the library has, and the tags of all, for tools/Nodes/logicreference.py
 //        MSysComponentSharp.Verify --lod [romfs] [Lod-1.2.1.txt.gz]                 the level of detail (tools/LOD/lodreference.py); with the romfs also its parameter files; exit code 1 if anything differs
 //        MSysComponentSharp.Verify --cull [Cull-1.2.1.txt.gz]                       what is hidden (tools/Culling/cullreference.py); exit code 1 if anything differs
+//        MSysComponentSharp.Verify --game <romfs> [x,y,z ...]                       plays the main sequence up to the main field and walks to these places with the components of this library
 //        MSysComponentSharp.Verify --cullareas <romfs> <file>                       writes the areas of the maps, for tools/Culling/cullreference.py
 
+if (args.Length > 1 && args[0] == "--game") return GameRun.Run(args);
 if (args.Length > 0 && args[0] == "--cull") return CullCheck.Run(args);
 if (args.Length > 2 && args[0] == "--cullareas") return CullCheck.WriteAreas(args);
 if (args.Length > 0 && args[0] == "--nodes") return NodeCheck.Run(args);

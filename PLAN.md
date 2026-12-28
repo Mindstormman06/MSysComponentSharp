@@ -48,11 +48,12 @@ It needs both stages before it. After it, actors decide things by themselves for
 - The LOD component (0x7100a2a604, 0x7100d39708) and the module that decides for all actors (`LODModule::calc`, 0x710077fa74): how far away an actor counts as simple, and in which frames its jobs run then.
 - The rules of the game on top (`game::lod::LODCallback`), and the AI nodes that switch it.
 - Physics, models, effects, cameras and the graphics chip answer through interfaces. The libraries that build them fill these in.
-- Two parts wait for stage 5: missing important actors near the player, and which actors a group waits for.
 
-### 5. Areas that cull
+### 5. Areas that cull (done)
 
-Which actors an area hides. It needs the shapes of areas, not the physics itself. First to find out: how much of it asks the physics.
+- Which actors an area hides (`AreaCullingMgr`), and the list of places where the game leaves things out (`SystemCullingMgr`).
+- Neither asks the physics. Only which cave an actor is in comes from there, and is a stand-in.
+- The connection to the actors, the maps, the scene and the level of detail.
 
 ### 6. Requests of events
 
@@ -68,6 +69,11 @@ Both came up while stage 3 was built, and are stages of their own.
 
 - **The brain of characters** (`game::component::BSA`): 1,218 actors with 3,961 AI files. It chooses between actions, and the AI component only does what goes on beside it.
 - **Messages between actors** (`engine::transceiver::TransceiverModule`, 0x71011d2858): a queue that is emptied once per frame (0x71012c1304). `GameActor` answers some messages itself (0x710127cbd8) and gives the others to its components, one after the other, until one takes it.
+
+### Later: the pause for loading
+
+`LoadingPauseMgr` stops the game while something important near the player is missing (update: 0x7100fcd874). Groups of actors tell it so (the ends of 0x7100c0f284 and 0x71013eee08, with rules about many single places), and so do the map loader, the equipment and the
+arrows. It is a manager of the scene, so it fits MSysEngineSharp better than here. Until then the scene reports it as a stand-in, and the game never stops for loading.
 
 ## Not here
 

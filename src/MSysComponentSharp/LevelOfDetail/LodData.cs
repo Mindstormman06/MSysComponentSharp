@@ -68,7 +68,8 @@ public enum LodGameFlags : uint
     Has117 = 1,
     /// <summary>It has a BSA component (43).</summary>
     HasBrain = 1 << 1,
-    Bit2 = 1 << 2,
+    /// <summary>Its area does not hide it (calcAreaCulling, 0x7100aed5f0).</summary>
+    IgnoresAreas = 1 << 2,
     /// <summary>GameLODParam IsNoBgUpdateEntityWorld: postCalc runs also while it calculates only the least.</summary>
     KeepsPostCalc = 1 << 3,
     /// <summary>It is looked at also while it does not calculate, since it has component 31 or 60.</summary>
@@ -83,7 +84,8 @@ public enum LodGameFlags : uint
     IsEnemy = 1 << 8,
     /// <summary>IgnoreLODDisableOnAreaCulling.</summary>
     IgnoresAreaCulling = 1 << 9,
-    Bit10 = 1 << 10, Bit11 = 1 << 11, Bit12 = 1 << 12, Bit13 = 1 << 13, Bit14 = 1 << 14, Bit15 = 1 << 15, Bit16 = 1 << 16, Bit17 = 1 << 17, Bit18 = 1 << 18, Bit19 = 1 << 19, Bit20 = 1 << 20, Bit21 = 1 << 21,
+    /// <summary>The area that it is in is hidden (12), and it does not calculate for that in an event either (10).</summary>
+    StopsInHiddenArea = 1 << 10, Bit11 = 1 << 11, IsInHiddenArea = 1 << 12, Bit13 = 1 << 13, Bit14 = 1 << 14, Bit15 = 1 << 15, Bit16 = 1 << 16, Bit17 = 1 << 17, Bit18 = 1 << 18, Bit19 = 1 << 19, Bit20 = 1 << 20, Bit21 = 1 << 21,
 }
 
 /// <summary>+0xbc: what the actor leaves out in this frame.</summary>
@@ -91,7 +93,9 @@ public enum LodGameFlags : uint
 public enum LodSkips : ushort
 {
     /// <summary>What <see cref="LodCalculation"/> asks the game for. With both of the next two bits the actor calculates only the least.</summary>
-    MaySimple = 1, Simple1 = 1 << 1, Simple2 = 1 << 2, Bit3 = 1 << 3,
+    MaySimple = 1, Simple1 = 1 << 1, Simple2 = 1 << 2,
+    /// <summary>It pauses for its area.</summary>
+    Area = 1 << 3,
     Calc = 1 << 4, Cloth = 1 << 5, SupportBones = 1 << 7,
     /// <summary>It is not in the first class (<see cref="LodState.Class"/>): the end of its animation is coarser.</summary>
     Coarse = 1 << 8,
@@ -334,7 +338,8 @@ public interface ILodBind { ActorBase? BoundTo { get; } }
 public interface ILodSimpleMode { int Mode { get; } }
 
 /// <summary>To be on component 136: it has something (+0x70), or is in its state 3 (+0xd8).</summary>
-public interface ILodHolder { bool IsHeld { get; } }
+public interface ILodHolder { bool IsHeld { get; } /// <summary>Only the first.</summary>
+    bool HasLink { get; } }
 
 /// <summary>To be on component 38: it has one of the kinds at +0x70 other than 0x10000000000000.</summary>
 public interface ILodAttention { bool HasAttention { get; } }

@@ -1,5 +1,7 @@
 using System.Numerics;
 using MSysEngineSharp.Actors;
+using MSysEngineSharp.Game.Actors;
+using MSysComponentSharp.LevelOfDetail;
 using MSysROMSharp.Hashing;
 
 namespace MSysComponentSharp.Culling;
@@ -37,8 +39,6 @@ public sealed class CulledPlace
     public Vector3 Position { get; set; } = new(float.NaN, 0, 0);
     /// <summary>+0x1c: <see cref="AreaCulling.Changes"/> at that time.</summary>
     public int Changes { get; set; }
-    /// <summary>+0x20: where it was when it went to sleep. NaN: it calculates.</summary>
-    public Vector3 AsleepAt { get; set; } = new(float.NaN, 0, 0);
     /// <summary>+0x2c.</summary>
     public CulledPlaceFlags Flags { get; set; }
 }
@@ -112,6 +112,8 @@ public sealed class AreaCulling
     /// <summary>reset (0x7101161c40).</summary>
     public void Reset() => IsCaveOff = RunsInEvents = StopsInEvents = false;
     /// <summary>The CaveParams of the AreaCullingMgrParam: how far in it is dark enough. The first one counts.</summary>
+    /// <summary>How many caves have a distance.</summary>
+    public int CaveCount => _entrances.Count;
     public void AddCave(CaveId id, float entranceDistance) { if (id.Hash is not 0 and var h) _entrances.TryAdd(h, entranceDistance); }
     internal float GetEntrance(CaveId id) => _entrances.TryGetValue(id.Hash, out float d) ? d : 255;
 
@@ -254,4 +256,48 @@ public sealed class AreaCulling
         }
         done: p.Position = at; p.Changes = Changes; p.Flags &= ~CulledPlaceFlags.Now;
     }
+
+    /// <summary>calcAreaCulling (0x7100aed5f0): whether an actor has to stand still for the area that it is in, or may go on. The exe has it a second time in postCalc_ (0x7100819f34) and makeupCalc_ (0x710084167c), for actors that calculate.</summary>
+    /// <param name="frame">Each actor has its turn in one of ten frames.</param>
+    /// <param name="inEvent">The current event runs.</param>
+    public void Calc(ICulledActor a, AreaCullingMoment moment, uint frame, bool inEvent)
+    {
+        const LodGameFlags both = LodGameFlags.IsInHiddenArea | LodGameFlags.StopsInHiddenArea; bool calculates = moment == AreaCullingMoment.Calculates, byArea = moment == AreaCullingMoment.PausedByArea;
+        if (inEvent && !RunsInEvents || (a.Lod & LodGameFlags.IgnoresAreas) is > 0) { if (byArea) a.EndPause(); a.Lod &= ~both; return; }
+        if (a.IsHeldByNone || a.IgnoresAreas) return; var place = a.Place;
+        if (calculates) { if (a.IsBattlePresentation) return; }
+        else if (byArea && a.PausedAt is { } was && a.UnboundPosition is { } now)
+        {
+            // it was moved: it has to look around first
+            float x = now.X - was.X, y = now.Y - was.Y, z = now.Z - was.Z; if (x * x + y * y + z * z > 1) { a.EndPause(); a.Lod &= ~both; place.Flags |= CulledPlaceFlags.Now; return; }
+        }
+        bool turn = frame % 10 == a.Id % 10, must = (place.Flags & CulledPlaceFlags.Now) != 0; var at = a.Position;
+        if (must || turn && (place.Changes != Changes || float.IsNaN(place.Position.X) || Moved(place.Position.X, at.X) || Moved(place.Position.Y, at.Y) || Moved(place.Position.Z, at.Z))) UpdatePlace(place, at, a.Up, a.Cave, a.IsFromCave);
+        bool hidden = (!calculates || turn) && IsHidden(place);
+        if (!calculates || turn) a.Lod = !hidden ? a.Lod & ~both : RunsInEvents && StopsInEvents && (a.PauseMask & 0x80) != 0 ? a.Lod | both : a.Lod & ~both | LodGameFlags.IsInHiddenArea;
+        if (moment == AreaCullingMoment.Paused) return; bool pauses = a.Lod == null ? hidden : a.PausesForArea;
+        if (calculates) { if (pauses) a.Pause(); } else if (!pauses) a.EndPause();
+    }
+    private static bool Moved(float from, float to) { float d = from - to; return d < -1 || d > 1; }
+}
+
+/// <summary>What <see cref="AreaCulling.Calc"/> asks of an actor and does to it.</summary>
+public interface ICulledActor
+{
+    uint Id { get; } Vector3 Position { get; } /// <summary>Its own Y axis.</summary>
+    Vector3 Up { get; }
+    CulledPlace Place { get; } /// <summary>It belongs to the map of a cave.</summary>
+    bool IsFromCave { get; } /// <summary>Its WorldInfo.</summary>
+    ICavePlaces? Cave { get; } uint PauseMask { get; }
+    /// <summary>+0x5e0: where its body was as it was paused. And where it is now, if the body moves by itself.</summary>
+    Vector3? PausedAt { get; } Vector3? UnboundPosition { get; }
+    /// <summary>Its brain says so. Or: it has part in a fight on show.</summary>
+    bool IgnoresAreas { get; } bool IsBattlePresentation { get; }
+    /// <summary>Its component 136 has something, but nothing carries the actor.</summary>
+    bool IsHeldByNone { get; }
+    /// <summary>+0x5c of its LODComponent. Null: it has none.</summary>
+    LodGameFlags? Lod { get; set; } /// <summary>Bit 3 at +0xbc there: the detail says that it is to pause.</summary>
+    bool PausesForArea { get; }
+    /// <summary>requestFadeOutPause(1), and what takes that back (0x71014052e0).</summary>
+    void Pause(); void EndPause();
 }

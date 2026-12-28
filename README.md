@@ -3,7 +3,7 @@
 The parts that actors are made of, after the TotK 1.2.1 exe. .NET 10, no packages. It goes into [MSysEngineSharp](../MSysEngineSharp), which makes and runs the actors, and gets its files from
 [MSysROMSharp](../MSysROMSharp). Both have to be in the folders next to this one. The plan with all stages is in [PLAN.md](PLAN.md).
 
-**Built: the blackboard, the game parameters, the AI of actors with the logic of maps, and the level of detail** (stages 1 to 4). All others are still the stand-ins of MSysEngineSharp.
+**Built: the blackboard, the game parameters, the AI of actors with the logic of maps, the level of detail, and what is hidden by area and place** (stages 1 to 5). All others are still the stand-ins of MSysEngineSharp.
 
 ## Use
 
@@ -111,6 +111,22 @@ What it needs from others:
 
 Nine kinds of AI nodes belong to it: six that hold their actor in full detail or allow less, a counter that does the same while it runs, and the two counters `QueryVFRCounter...`, which can take off the time that the actor was left out.
 
+## What is hidden
+
+Two managers of the scene leave out what the player can't see anyway.
+
+**By area** (`AreaCulling`, `AreaCullingMgr` in the exe). The maps have 566 boxes with the name "AreaCulling", mostly houses, caves and ruins.
+
+- An actor inside a box is hidden while the player is in none, or in one that is not joined to it. What stands outside is hidden while the player is deep inside a cave.
+- Actors with a level of detail are not drawn then, and those with the parameter for it stop. All others stop at once, and go on when the area is shown.
+- Where an actor belongs is looked up again only when it moved by more than a meter, and only in every tenth frame.
+- During an event nothing stops, unless a step of the game asks for it (`RunsInEvents`, `StopsInEvents`).
+
+**By place** (`SystemCulling`, `SystemCullingMgr`). A list in the exe of places, times, story flags and events, in which the forest, the sky, caves, cloth, dragons, the swarms of the miasma and single actors of the map are left out. The judge of the maps asks it before an
+actor is made, and the level of detail gets from it how much cloth moves.
+
+`ComponentLibrary.Culling` has both. What they need from others comes in through `Culling.World` (`ICullingWorld`): where the player and the camera are, in which cave, and which event runs. Without it, the position is that of the search for actors, and that is reported.
+
 ## Stand-ins
 
 The library reports these through `ModuleSystem.StandIns` when they are used.
@@ -124,6 +140,11 @@ The library reports these through `ModuleSystem.StandIns` when they are used.
 | "AI: the blackboard of the animations" | Nodes can also write there. It belongs to the animations |
 | "AI: the range of the weapon" | One setting of the distances |
 | "level of detail: ILod... of ..." | A component of the actor that is not built and could say more about it |
+
+| "culling: where the player is (PlayingInfoMgr), and the caves there" | Nobody supplied `Culling.World` |
+| "culling: which cave an actor is in (WorldInfo)", "culling: the search for the cave that an actor is in" | The component `WorldInfo` and the shapes of caves, which physics looks up. The actor counts as one that is in no cave |
+| "culling: the swarms of the miasma" | How many there are |
+| "culling: what the maps say is not to be seen from a place (CullingModule)" | Tables in the files of the maps, which belong to the drawing |
 
 Not there and not reported: the recorder for the developers (`BlackboardMgr`). The game switches it off.
 
@@ -219,3 +240,17 @@ dotnet run --project tools/MSysComponentSharp.Verify -c Release -- --lod <romfs>
 ```
 
 The recordings hold data of the game, so this folder is not for the public. `blackboardreference.py`, `parameterreference.py`, `nodereference.py`, `gamenodes.py` and `lodreference.py` in `tools` say how to make them again.
+
+### What is hidden
+
+Against the exe's own code in the same emulator (`tools/Culling`), without a difference:
+
+| | |
+|---|---|
+| Areas | 4,000 cases: the 566 areas of the game and made-up ones, maps that come and go, up to 640 areas at once, the player on the way in and out, caves |
+| Places | 20,000 cases: positions at all limits in the list, times, story flags, 60 events |
+| The decision for one actor | 2,500 cases with 450,000 answers: held by another, tied to a body, in an event, with and without a level of detail, already paused for another reason |
+
+The folder has a smaller recording of each. 46 mistakes were planted, and all were noticed. The search for the cave and the neighbours of an area were given by chance on both sides.
+
+`--game` goes from boot to the main field by the game's own sequence, with all components of this library, and walks to places with many areas. It showed no error. There is nothing of the exe to compare it with.
